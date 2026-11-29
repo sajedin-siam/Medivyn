@@ -1,0 +1,33 @@
+# Local infrastructure for the API: PostgreSQL and Keycloak.
+#   docker compose up -d
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: mediconnect
+      POSTGRES_USER: ${DB_USERNAME:-mediconnect}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-mediconnect}
+    ports:
+      # set DB_PORT if another PostgreSQL already uses 5432 (and DB_URL for the API to match)
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    # dev mode keeps its own data inside the container; the realm, clients and demo users come from ./keycloak
+    command: start-dev --import-realm --http-port=8180
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_HOSTNAME: http://localhost:8180
+      KEYCLOAK_BACKEND_SECRET: ${KEYCLOAK_BACKEND_SECRET:-dev-backend-secret}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-set-GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-set-GOOGLE_CLIENT_SECRET}
+    ports:
+      - "8180:8180"
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
+
+volumes:
+  pgdata:

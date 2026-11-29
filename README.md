@@ -12,7 +12,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Java-17%2B-ED8B00?style=flat-square&logo=openjdk&logoColor=white" alt="Java 17+">
-  <img src="https://img.shields.io/badge/Spring%20Boot-3.x-6DB33F?style=flat-square&logo=springboot&logoColor=white" alt="Spring Boot 3.x">
+  <img src="https://img.shields.io/badge/Spring%20Boot-4.2-6DB33F?style=flat-square&logo=springboot&logoColor=white" alt="Spring Boot 4.2">
   <img src="https://img.shields.io/badge/Spring%20Security-OAuth2-6DB33F?style=flat-square&logo=springsecurity&logoColor=white" alt="Spring Security OAuth2">
   <img src="https://img.shields.io/badge/Maven-3.9%2B-C71A36?style=flat-square&logo=apachemaven&logoColor=white" alt="Maven 3.9+">
   <img src="https://img.shields.io/badge/PostgreSQL-16%20%2B%20PostGIS-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL 16 with PostGIS">
@@ -35,7 +35,7 @@ MediConnect is a web and mobile platform that manages the daily work of a hospit
 - **finds nearby blood donors quickly** while keeping every donor's location private, and
 - **supports mental wellbeing** with a private journal, mood trends and an AI chatbot.
 
-> **Current state of this repository:** it holds the **web frontend** (React, in `frontend/`) and a static landing page. The frontend runs fully on its own in **mock mode**, where an in-browser fake API with demo data stands in for the backend. The Spring Boot backend, `docker-compose.yml`, `pom.xml` and the SRS document described below are not committed yet; the mock API in `frontend/src/mock/server.ts` is the REST contract the backend must implement.
+> **Current state of this repository:** it holds the **web frontend** (React, in `frontend/`), a static landing page and the **Spring Boot backend** (a modular monolith in `backend/`), with Docker Compose for PostgreSQL and Keycloak. The frontend also runs on its own in **mock mode**, where an in-browser fake API with the same demo data stands in for the backend. Not built yet: Kafka, Temporal, Redis, PostGIS distance matching, S3 object storage, real SSLCommerz/bKash checkout, SMS/email/push channels, HL7 FHIR exchange and an external AI provider. Payments run as an instant sandbox and the AI service returns sample answers, each behind its interface. The SRS document is not committed yet.
 
 ---
 
@@ -163,7 +163,7 @@ AI is used for exactly four functions: **report summaries, donor ranking, mood t
 | Cache | Redis (cache, live donor location) |
 | File storage | S3-compatible object storage (encrypted reports) |
 | Audit | Append-only audit store |
-| Build and local infra | Maven, Docker Compose |
+| Build and local infra | Maven, Docker Compose (PostgreSQL and Keycloak today) |
 | Testing | JUnit 5, Mockito, Spring Boot Test |
 
 ---
@@ -207,29 +207,34 @@ mediconnect-ehms/
 │   ├── .env.example             # VITE_API_MODE=mock | live, Keycloak settings
 │   ├── package.json
 │   └── vite.config.ts           # dev proxy: /api → http://localhost:8080
-├── src/                         # Spring Boot backend (Java) — not committed yet
-│   ├── main/
-│   │   ├── java/com/mediconnect/
-│   │   │   ├── config/          # security, scheduling, application settings
-│   │   │   ├── account/         # users, registration, approval, login
-│   │   │   ├── appointment/     # appointments and online sessions
-│   │   │   ├── clinical/        # diagnoses, prescriptions, medical history
-│   │   │   ├── billing/         # bills, payments, PaymentMethod implementations
-│   │   │   ├── report/          # medical reports, report transfers
-│   │   │   ├── referral/        # hospital services, capacity, referrals
-│   │   │   ├── blood/           # donors, blood requests, matching, reminders
-│   │   │   ├── wellbeing/       # journal, sharing, chatbot, mood trend
-│   │   │   ├── admin/           # departments, summary reports
-│   │   │   ├── notification/    # shared notification service and channels
-│   │   │   ├── audit/           # shared audit service
-│   │   │   └── ai/              # AiService interface and implementations
-│   │   └── resources/
-│   │       └── application.properties
-│   └── test/java/com/mediconnect/
+├── backend/                     # Spring Boot backend (Java)
+│   ├── src/
+│   │   ├── main/
+│   │   │   ├── java/com/mediconnect/
+│   │   │   │   ├── config/          # security, demo data, test-only reset endpoint
+│   │   │   │   ├── common/          # base entity and error responses
+│   │   │   │   ├── account/         # users, registration, approval, login
+│   │   │   │   ├── appointment/     # appointments and online sessions
+│   │   │   │   ├── clinical/        # diagnoses, prescriptions, medical history
+│   │   │   │   ├── billing/         # bills, payments, PaymentMethod implementations
+│   │   │   │   ├── report/          # medical reports, report transfers
+│   │   │   │   ├── referral/        # hospital services, capacity, referrals
+│   │   │   │   ├── blood/           # donors, blood requests, matching, reminders
+│   │   │   │   ├── wellbeing/       # journal, sharing, chatbot, mood trend
+│   │   │   │   ├── admin/           # departments, summary reports
+│   │   │   │   ├── notification/    # shared notification service and channels
+│   │   │   │   ├── audit/           # shared audit service
+│   │   │   │   └── ai/              # AiService interface and implementations
+│   │   │   └── resources/
+│   │   │       └── application.properties
+│   │   └── test/java/com/mediconnect/
+│   ├── mvnw, .mvn/              # Maven wrapper
+│   └── pom.xml
+├── keycloak/
+│   └── mediconnect-realm.json   # realm, roles, web and API clients, demo users, Google sign-in
 ├── .gitignore
-├── docker-compose.yml           # PostgreSQL, Redis, Kafka, Temporal, Keycloak, object storage (not committed yet)
+├── docker-compose.yml           # PostgreSQL and Keycloak for local development
 ├── mediconnect_production_architecture.svg
-├── pom.xml                      # (not committed yet)
 └── README.md
 ```
 
@@ -242,9 +247,9 @@ The backend is Java and Spring Boot; the frontend is a separate React app that t
 ### Prerequisites
 
 - JDK 17 or newer
-- Maven 3.9+ (or use the included Maven wrapper `./mvnw`)
+- Maven 3.9+ (or use the included Maven wrapper `backend/mvnw`)
 - Node.js 22 LTS or newer, with npm (for the React frontend; CI uses Node 26)
-- Docker and Docker Compose (runs PostgreSQL with PostGIS, Redis, Kafka, Temporal, Keycloak and object storage locally)
+- Docker and Docker Compose (runs PostgreSQL and Keycloak locally)
 - Git
 
 ### 1. Clone the repository
@@ -256,18 +261,18 @@ cd mediconnect-ehms
 
 ### 2. Set environment variables
 
-Secrets are read from environment variables and are never committed.
+Secrets are read from environment variables and are never committed. Every variable has a development default, so you can skip this step locally; set all of them anywhere else.
 
 ```bash
 export DB_USERNAME=mediconnect
 export DB_PASSWORD=change-me
-export STORAGE_ACCESS_KEY=change-me
-export STORAGE_SECRET_KEY=change-me
-export MAIL_USERNAME=you@example.com
-export MAIL_PASSWORD=your-app-password
-export SMS_API_KEY=your-sms-api-key    # optional in development
-export AI_API_KEY=your-ai-api-key      # optional, see AI mode below
+export KEYCLOAK_BACKEND_SECRET=change-me      # the API's Keycloak service-account secret
+export REPORTS_ENCRYPTION_KEY=$(openssl rand -base64 32)   # encrypts uploaded reports
+export GOOGLE_CLIENT_ID=your-google-client-id          # optional: "Continue with Google"
+export GOOGLE_CLIENT_SECRET=your-google-client-secret
 ```
+
+For Google sign-in, create an OAuth client in Google Cloud Console with the redirect URI `http://localhost:8180/realms/mediconnect/broker/google/endpoint`.
 
 On Windows PowerShell use `$env:DB_USERNAME="mediconnect"` and so on.
 
@@ -277,15 +282,23 @@ On Windows PowerShell use `$env:DB_USERNAME="mediconnect"` and so on.
 docker compose up -d
 ```
 
-This starts PostgreSQL with PostGIS, Redis, Kafka, Temporal, Keycloak and an S3-compatible object store. The database is created on first start with the credentials above.
+This starts PostgreSQL on port 5432 and Keycloak on **http://localhost:8180** (admin console login `admin` / `admin`). Keycloak imports `keycloak/mediconnect-realm.json` on first start, including the demo users (every demo password is `demo1234`).
+
+If another PostgreSQL already uses port 5432, start it on another port and point the API at it:
+
+```bash
+DB_PORT=5433 docker compose up -d
+export DB_URL=jdbc:postgresql://localhost:5433/mediconnect
+```
 
 ### 4. Run the backend
 
 ```bash
+cd backend
 ./mvnw spring-boot:run
 ```
 
-The REST API runs on **http://localhost:8080**.
+The REST API runs on **http://localhost:8080/api**. On first start it creates the tables and loads the same demo data as the frontend's mock mode (turn that off with `DEMO_DATA=false`).
 
 ### 5. Run the frontend
 
@@ -312,56 +325,49 @@ For production, `npm run build` creates static files in `frontend/dist/`, which 
 
 ## Configuration
 
-Configurable values live in `src/main/resources/application.properties`, not in the code. The `app.*` keys below are the project's own settings.
+Configurable values live in `backend/src/main/resources/application.properties`, not in the code. The `app.*` keys below are the project's own settings. Values written `${NAME:default}` come from the environment variable `NAME`.
 
 ```properties
+# The frontend calls /api/... (the Vite dev server proxies it here)
+server.servlet.context-path=/api
+server.port=8080
+
 # Database
-spring.datasource.url=jdbc:postgresql://localhost:5432/mediconnect
-spring.datasource.username=${DB_USERNAME}
-spring.datasource.password=${DB_PASSWORD}
+spring.datasource.url=${DB_URL:jdbc:postgresql://localhost:5432/mediconnect}
+spring.datasource.username=${DB_USERNAME:mediconnect}
+spring.datasource.password=${DB_PASSWORD:mediconnect}
 spring.jpa.hibernate.ddl-auto=update
+spring.jpa.open-in-view=false
+spring.jpa.properties.hibernate.auto_quote_keyword=true
 
-# Identity (Keycloak)
-spring.security.oauth2.resourceserver.jwt.issuer-uri=http://localhost:8180/realms/mediconnect
+# Identity (Keycloak): tokens are checked against this issuer
+spring.security.oauth2.resourceserver.jwt.issuer-uri=${KEYCLOAK_URL:http://localhost:8180}/realms/mediconnect
+# The service account the backend uses to create accounts and grant roles
+app.keycloak.url=${KEYCLOAK_URL:http://localhost:8180}
+app.keycloak.realm=mediconnect
+app.keycloak.client-id=mediconnect-backend
+app.keycloak.client-secret=${KEYCLOAK_BACKEND_SECRET:dev-backend-secret}
 
-# Cache
-spring.data.redis.host=localhost
-spring.data.redis.port=6379
+# Bookable hours, dates and the admin summary use this time zone
+app.zone=Asia/Dhaka
+# Hospital given to doctors who register themselves
+app.default-hospital-name=MediConnect General Hospital
+# Load the demo patients, doctors and records into an empty database
+app.demo-data=${DEMO_DATA:true}
 
-# Messaging and workflows
-spring.kafka.bootstrap-servers=localhost:9092
-app.temporal.target=localhost:7233
-
-# File uploads (encrypted object storage)
+# File uploads (encrypted on disk)
 spring.servlet.multipart.max-file-size=10MB
-app.reports.storage.endpoint=http://localhost:9000
-app.reports.storage.bucket=mediconnect-reports
-app.reports.storage.access-key=${STORAGE_ACCESS_KEY}
-app.reports.storage.secret-key=${STORAGE_SECRET_KEY}
+spring.servlet.multipart.max-request-size=10MB
+app.reports.storage-dir=${REPORTS_DIR:./data/reports}
 app.reports.allowed-types=application/pdf,image/jpeg,image/png
-
-# SMS gateway
-app.sms.api-key=${SMS_API_KEY:}
+# 32 random bytes, base64. The default is for local development only: set REPORTS_ENCRYPTION_KEY everywhere else.
+app.reports.encryption-key=${REPORTS_ENCRYPTION_KEY:ZGV2LW9ubHktcmVwb3J0LWtleS0zMi1ieXRlcyEhISE=}
 
 # Blood donor finder
 app.blood.reminder.max-count=4
 app.blood.reminder.window-minutes=20
-app.blood.match.max-distance-km=10
 app.blood.recovery-period-days=90
-
-# AI service: "mock" returns sample results, "external" calls the real provider
-app.ai.mode=mock
-app.ai.api-key=${AI_API_KEY:}
-app.ai.timeout-seconds=15
-
-# Email
-spring.mail.host=smtp.gmail.com
-spring.mail.port=587
-spring.mail.username=${MAIL_USERNAME}
-spring.mail.password=${MAIL_PASSWORD}
 ```
-
-> **AI mode:** keep `app.ai.mode=mock` during development and demos so the app never depends on an external API. Switch to `external` once a provider is connected.
 
 > **Recovery period:** the value above is a placeholder. Set it according to hospital policy.
 
@@ -370,16 +376,18 @@ spring.mail.password=${MAIL_PASSWORD}
 ## Running Tests
 
 ```bash
+cd backend
 ./mvnw test
 ```
 
-Unit tests cover the core business rules without the database or the AI service, for example:
+The tests run on an in-memory H2 database with Keycloak mocked, so they need neither Docker nor a network. They cover:
 
-- blood group compatibility and donor eligibility
-- reminder limits and stopping reminders on acceptance
-- preventing double booking of a doctor
-- bill status updates after payment
-- role-based access to medical history, reports and journal entries
+- blood group compatibility, donor eligibility and the recovery period
+- reminder spacing and limits, and stopping reminders on acceptance
+- preventing double booking of a doctor, and booking only offered times
+- bill status after cash, card and mobile payment
+- role-based access and ownership of bills, reports, appointments, records and journal entries
+- registration through Keycloak, doctor approval, and the first visit of a Google sign-in
 
 Frontend checks (the same ones CI runs on every pull request):
 
@@ -391,11 +399,20 @@ npm run lint
 npm run build
 ```
 
-The API business-rule tests in `src/mock/server.test.ts` (ownership checks, no double booking, one answer per donor, cash bills, booking rules) run against the mock by default. To check the real backend against the same rules, seed it with the demo data, expose a test-only `POST /test/reset`, and run:
+The API business-rule tests in `src/mock/server.test.ts` (ownership checks, no double booking, one answer per donor, cash bills, booking rules) run against the mock by default. To check the real backend against the same rules, start it with the `test` profile, which adds `POST /api/test/reset` to reload the demo data:
 
 ```bash
-API_URL=http://localhost:8080/api API_TOKENS='{"p1":"<token>","p2":"<token>","d1":"<token>","d9":"<token>","n1":"<token>","a1":"<token>"}' npx vitest run src/mock/server.test.ts
+cd backend
+./mvnw spring-boot:run -Dspring-boot.run.profiles=test
 ```
+
+Then get an access token for each demo user from Keycloak (password grant on the `mediconnect-web` client, password `demo1234`) and run:
+
+```bash
+API_URL=http://localhost:8080/api API_TOKENS='{"p1":"<token>","p2":"<token>","d1":"<token>","n1":"<token>","a1":"<token>"}' npx vitest run src/mock/server.test.ts
+```
+
+The `d9` test needs a second doctor account that only exists in that test, so it fails against the real backend unless you add a `d9` user to Keycloak; the Java suite covers the same rule.
 
 ---
 
@@ -463,7 +480,7 @@ Taken in mock mode with the built-in demo data (all names are fictional).
 
 1. Create a feature branch: `git checkout -b feature/blood-reminders`
 2. Commit small, focused changes with clear messages
-3. Run `./mvnw test`, and in `frontend/` run `npm test`, `npm run typecheck` and `npm run lint` before pushing (CI runs the frontend checks on every pull request)
+3. In `backend/` run `./mvnw test`, and in `frontend/` run `npm test`, `npm run typecheck` and `npm run lint` before pushing (CI runs the frontend checks on every pull request)
 4. Open a pull request against `main`
 
 ---
