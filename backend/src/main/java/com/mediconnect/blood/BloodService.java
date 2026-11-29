@@ -1,0 +1,174 @@
+package com.mediconnect.blood;
+
+import com.mediconnect.account.CurrentUser;
+import com.mediconnect.account.Donor;
+import com.mediconnect.account.DonorRepository;
+import com.mediconnect.account.Role;
+import com.mediconnect.account.User;
+import com.mediconnect.audit.AuditService;
+import com.mediconnect.common.ApiException;
+import com.mediconnect.notification.NotificationService;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.time.Instant;
+import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class BloodService {
+
+	public record BloodRequestDto(String id, String requesterId, String requesterName, BloodGroup bloodGroup, int units, String hospital, String area,
+			boolean urgent, BloodRequest.Status status, int notifiedDonors, int acceptedDonors, int remindersSent, Instant createdAt) {
+		static BloodRequestDto of(BloodRequest r) {
+			return new BloodRequestDto(r.getId(), r.getRequesterId(), r.getRequesterName(), r.getBloodGroup(), r.getUnits(), r.getHospital(), r.getArea(),
+				r.isUrgent(), r.getStatus(), r.getNotifiedDonors(), r.getAcceptedDonors(), r.getRemindersSent(), r.getCreatedAt());
+		}
+	}
+
+	/** What a donor sees. No requester, no other donors, no locations. */
+	public record DonorAlertDto(String id, String requestId, BloodGroup bloodGroup, int units, String hospital, String area, boolean urgent,
+			DonorResponse.Answer response, Instant createdAt) {
+		static DonorAlertDto of(DonorResponse a) {
+			return new DonorAlertDto(a.getId(), a.getRequestId(), a.getBloodGroup(), a.getUnits(), a.getHospital(), a.getArea(), a.isUrgent(), a.getResponse(), a.getCreatedAt());
+		}
+	}
+
+	public record DonorProfileDto(BloodGroup bloodGroup, boolean active, Instant lastDonation, Instant eligibleFrom) {
+	}
+
+	public record NewBloodRequest(@NotNull(message = "Choose a blood group") BloodGroup bloodGroup,
+			@Min(value = 1, message = "At least 1 unit") @Max(value = 10, message = "At most 10 units per request") int units,
+			@NotBlank(message = "Enter the hospital name") @Size(min = 3, max = 200, message = "Enter the hospital name") String hospital,
+			@NotBlank(message = "Enter the area") @Size(min = 2, max = 120, message = "Enter the area") String area,
+			boolean urgent) {
+	}
+
+	private final BloodRequestRepository requests;
+	private final DonorResponseRepository responses;
+	private final DonorRepository donors;
+	private final MatchingStrategy matching;
+	private final CurrentUser current;
+	private final NotificationService notifications;
+	private final AuditService audit;
+	private final int recoveryDays;
+	private final int maxReminders;
+	private final long reminderIntervalSeconds;
+
+	BloodService(BloodRequestRepository requests, DonorResponseRepository responses, DonorRepository donors, MatchingStrategy matching, CurrentUser current,
+			NotificationService notifications, AuditService audit, @Value("${app.blood.recovery-period-days}") int recoveryDays,
+			@Value("${app.blood.reminder.max-count}") int maxReminders, @Value("${app.blood.reminder.window-minutes}") int windowMinutes) {
+		this.requests = requests;
+		this.responses = responses;
+		this.donors = donors;
+		this.matching = matching;
+		this.current = current;
+		this.notifications = notifications;
+		this.audit = audit;
+		this.recoveryDays = recoveryDays;
+		this.maxReminders = maxReminders;
+		this.reminderIntervalSeconds = windowMinutes * 60L / maxReminders;
+	}
+
+	@Transactional(readOnly = true)
+	public List<BloodRequestDto> list() {
+		User u = current.get();
+		var list = u.getRole() == Role.HOSPITAL_ADMIN ? requests.findAllByOrderByCreatedAtDesc() : requests.findByRequesterIdOrderByCreatedAtDesc(u.getId());
+		return list.stream().map(BloodRequestDto::of).toList();
+	}
+
+	@Transactional
+	public BloodRequestDto create(NewBloodRequest b) {
+		User u = current.get();
+		String name = u.getRole() == Role.HOSPITAL_ADMIN ? u.getName() + " (admin)" : u.getName();
+		Instant now = Instant.now();
+		BloodRequest req = requests.save(new BloodRequest(u.getId(), name, b.bloodGroup(), b.units(), b.hospital().trim(), b.area().trim(), b.urgent(), now));
+		var matched = matching.match(req).stream().filter(d -> !d.getId().equals(u.getId())).toList();
+		String text = (req.isUrgent() ? "Urgent: " : "") + req.getBloodGroup().label() + " blood needed at " + req.getHospital() + ".";
+		matched.forEach(d -> {
+			responses.save(DonorResponse.alert(d.getId(), req, now));
+			notifications.notify(d.getId(), text);
+		});
+		req.setCounts(matched.size(), 0, 0);
+		return BloodRequestDto.of(req);
+	}
+
+	@Transactional
+	public BloodRequestDto cancel(String id) {
+		User u = current.get();
+		BloodRequest r = requests.findById(id).orElseThrow(ApiException::notFound);
+		if (u.getRole() != Role.HOSPITAL_ADMIN && !r.getRequesterId().equals(u.getId())) throw ApiException.forbidden();
+		r.cancel();
+		return BloodRequestDto.of(r);
+	}
+
+	@Transactional
+	public BloodRequestDto confirmDonation(String id) {
+		User admin = current.get();
+		BloodRequest r = requests.lockById(id).orElseThrow(ApiException::notFound);
+		r.fulfil();
+		Instant now = Instant.now();
+		responses.findByRequestIdAndResponse(r.getId(), DonorResponse.Answer.ACCEPTED).forEach(a -> donors.findById(a.getDonorId()).ifPresent(d -> {
+			d.recordDonation(now, recoveryDays);
+			notifications.notify(d.getId(), "Thank you for donating! You are inactive until your recovery period ends.");
+		}));
+		audit.record(admin.getName(), "Confirmed donation", r.getBloodGroup().label() + " request at " + r.getHospital());
+		return BloodRequestDto.of(r);
+	}
+
+	@Transactional(readOnly = true)
+	public DonorProfileDto profile() {
+		return profileOf(current.as(Donor.class));
+	}
+
+	@Transactional
+	public DonorProfileDto setActive(boolean active) {
+		Donor d = donors.findById(current.as(Donor.class).getId()).orElseThrow();
+		d.setActive(active, Instant.now());
+		return profileOf(d);
+	}
+
+	private static DonorProfileDto profileOf(Donor d) {
+		Instant now = Instant.now();
+		return new DonorProfileDto(d.getBloodGroup(), d.isActive(), d.getLastDonation(), d.inRecovery(now) ? d.getEligibleFrom() : null);
+	}
+
+	@Transactional(readOnly = true)
+	public List<DonorAlertDto> alerts() {
+		return responses.findByDonorIdOrderByCreatedAtDesc(current.as(Donor.class).getId()).stream().map(DonorAlertDto::of).toList();
+	}
+
+	@Transactional
+	public DonorAlertDto respond(String alertId, DonorResponse.Answer answer) {
+		Donor donor = current.as(Donor.class);
+		DonorResponse a = responses.findById(alertId).filter(x -> x.getDonorId().equals(donor.getId())).orElseThrow(ApiException::notFound);
+		var req = requests.lockById(a.getRequestId());
+		if (req.isPresent() && !req.get().isOpen()) throw ApiException.conflict("This request is no longer open");
+		a.answer(answer);
+		if (answer == DonorResponse.Answer.ACCEPTED) req.ifPresent(r -> {
+			r.donorAccepted();
+			notifications.notify(r.getRequesterId(), "A donor accepted your " + r.getBloodGroup().label() + " blood request. Reminders have stopped.");
+		});
+		return DonorAlertDto.of(a);
+	}
+
+	@Scheduled(fixedDelay = 60_000, initialDelay = 60_000)
+	@Transactional
+	public void sendReminders() {
+		sendDueReminders(Instant.now());
+	}
+
+	/** Re-alerts donors who have not answered, for open requests nobody has accepted yet. */
+	void sendDueReminders(Instant now) {
+		requests.findByStatus(BloodRequest.Status.OPEN).stream().filter(r -> r.reminderDue(now, maxReminders, reminderIntervalSeconds)).forEach(r -> {
+			String text = "Reminder: " + r.getBloodGroup().label() + " blood is still needed at " + r.getHospital() + ".";
+			responses.findByRequestIdAndResponse(r.getId(), DonorResponse.Answer.PENDING).forEach(a -> notifications.notify(a.getDonorId(), text));
+			r.reminderSent(now);
+		});
+	}
+}

@@ -1,0 +1,80 @@
+package com.mediconnect.blood;
+
+import com.mediconnect.blood.BloodService.BloodRequestDto;
+import com.mediconnect.blood.BloodService.DonorAlertDto;
+import com.mediconnect.blood.BloodService.DonorProfileDto;
+import com.mediconnect.blood.BloodService.NewBloodRequest;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import java.util.List;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+class BloodController {
+
+	record ActiveRequest(@NotNull Boolean active) {
+	}
+
+	record AnswerRequest(@NotNull(message = "Answer accept or decline") DonorResponse.Answer response) {
+	}
+
+	private final BloodService service;
+
+	BloodController(BloodService service) {
+		this.service = service;
+	}
+
+	@GetMapping("/blood-requests")
+	@PreAuthorize("hasAnyRole('PATIENT', 'HOSPITAL_ADMIN')")
+	List<BloodRequestDto> list() {
+		return service.list();
+	}
+
+	@PostMapping("/blood-requests")
+	@PreAuthorize("hasAnyRole('PATIENT', 'HOSPITAL_ADMIN')")
+	BloodRequestDto create(@Valid @RequestBody NewBloodRequest body) {
+		return service.create(body);
+	}
+
+	@PostMapping("/blood-requests/{id}/cancel")
+	@PreAuthorize("hasAnyRole('PATIENT', 'HOSPITAL_ADMIN')")
+	BloodRequestDto cancel(@PathVariable String id) {
+		return service.cancel(id);
+	}
+
+	@PostMapping("/admin/blood-requests/{id}/confirm-donation")
+	@PreAuthorize("hasRole('HOSPITAL_ADMIN')")
+	BloodRequestDto confirm(@PathVariable String id) {
+		return service.confirmDonation(id);
+	}
+
+	@GetMapping("/donor/profile")
+	@PreAuthorize("hasRole('DONOR')")
+	DonorProfileDto profile() {
+		return service.profile();
+	}
+
+	@PatchMapping("/donor/profile")
+	@PreAuthorize("hasRole('DONOR')")
+	DonorProfileDto setActive(@Valid @RequestBody ActiveRequest body) {
+		return service.setActive(body.active());
+	}
+
+	@GetMapping("/donor/alerts")
+	@PreAuthorize("hasRole('DONOR')")
+	List<DonorAlertDto> alerts() {
+		return service.alerts();
+	}
+
+	@PostMapping("/donor/alerts/{id}/respond")
+	@PreAuthorize("hasRole('DONOR')")
+	DonorAlertDto respond(@PathVariable String id, @Valid @RequestBody AnswerRequest body) {
+		return service.respond(id, body.response());
+	}
+}

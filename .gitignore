@@ -1,0 +1,14 @@
+# Maven
+target/
+backend/.mvn/wrapper/maven-wrapper.jar
+
+# Encrypted report uploads in development
+data/
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+
+# Local secrets
+.env
