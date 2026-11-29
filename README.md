@@ -35,7 +35,7 @@ MediConnect is a web and mobile platform that manages the daily work of a hospit
 - **finds nearby blood donors quickly** while keeping every donor's location private, and
 - **supports mental wellbeing** with a private journal, mood trends and an AI chatbot.
 
-> **Current state of this repository:** it holds the **web frontend** (React, in `frontend/`), a static landing page and the **Spring Boot backend** (a modular monolith in `backend/`), with Docker Compose for PostgreSQL and Keycloak. The frontend also runs on its own in **mock mode**, where an in-browser fake API with the same demo data stands in for the backend. Not built yet: Kafka, Temporal, Redis, PostGIS distance matching, S3 object storage, real SSLCommerz/bKash checkout, SMS/email/push channels, HL7 FHIR exchange and an external AI provider. Payments run as an instant sandbox and the AI service returns sample answers, each behind its interface. The SRS document is not committed yet.
+> **Current state of this repository:** it holds the **web frontend** (React, in `frontend/`), a static landing page and the **Spring Boot backend** (a modular monolith in `backend/`), with Docker Compose for PostgreSQL and Keycloak. The frontend also runs on its own in **mock mode**, where an in-browser fake API with the same demo data stands in for the backend. Not built yet: Kafka, Temporal, Redis, PostGIS distance matching, S3 object storage, real SSLCommerz/bKash checkout, SMS/email/push channels and HL7 FHIR exchange. Payments run as an instant sandbox behind their interface. The AI features use Google Gemini when a key is set, and sample answers otherwise. The SRS document is not committed yet.
 
 ---
 
@@ -268,9 +268,13 @@ export DB_USERNAME=mediconnect
 export DB_PASSWORD=change-me
 export KEYCLOAK_BACKEND_SECRET=change-me      # the API's Keycloak service-account secret
 export REPORTS_ENCRYPTION_KEY=$(openssl rand -base64 32)   # encrypts uploaded reports
+export AI_MODE=gemini                          # optional: real AI answers (default "mock")
+export GEMINI_API_KEY=your-gemini-api-key      # from https://aistudio.google.com/apikey
 export GOOGLE_CLIENT_ID=your-google-client-id          # optional: "Continue with Google"
 export GOOGLE_CLIENT_SECRET=your-google-client-secret
 ```
+
+Instead of exporting them, you can put the backend's variables in `backend/.env` (copy `backend/.env.example`); the API reads that file on start, and git ignores it.
 
 For Google sign-in, create an OAuth client in Google Cloud Console with the redirect URI `http://localhost:8180/realms/mediconnect/broker/google/endpoint`.
 
@@ -363,11 +367,21 @@ app.reports.allowed-types=application/pdf,image/jpeg,image/png
 # 32 random bytes, base64. The default is for local development only: set REPORTS_ENCRYPTION_KEY everywhere else.
 app.reports.encryption-key=${REPORTS_ENCRYPTION_KEY:ZGV2LW9ubHktcmVwb3J0LWtleS0zMi1ieXRlcyEhISE=}
 
+# AI service: "mock" returns sample answers (no key needed), "gemini" calls Google Gemini
+app.ai.mode=${AI_MODE:mock}
+app.ai.gemini.api-key=${GEMINI_API_KEY:}
+# "gemini-flash-lite-latest" always points at Google's current Flash-Lite model (fast and cheap); pin a version for stable output
+app.ai.gemini.model=${GEMINI_MODEL:gemini-flash-lite-latest}
+app.ai.gemini.url=https://generativelanguage.googleapis.com/v1beta
+app.ai.timeout-seconds=20
+
 # Blood donor finder
 app.blood.reminder.max-count=4
 app.blood.reminder.window-minutes=20
 app.blood.recovery-period-days=90
 ```
+
+> **AI mode:** keep `AI_MODE=mock` for development and demos so the app never depends on an external API or sends patient data out. With `AI_MODE=gemini`, report files and chat messages are sent to Google; check Google's data terms first (on the free tier Google may use the data to improve its products).
 
 > **Recovery period:** the value above is a placeholder. Set it according to hospital policy.
 

@@ -2,13 +2,15 @@ package com.mediconnect.ai;
 
 import java.util.List;
 import java.util.Optional;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
 /**
  * Sample answers, so development and demos never depend on an external provider (app.ai.mode=mock).
- * An "external" implementation would call the AI gateway behind this same interface.
+ * {@link GeminiAiService} is the real provider behind this same interface.
  */
 @Service
+@ConditionalOnProperty(name = "app.ai.mode", havingValue = "mock", matchIfMissing = true)
 class MockAiService implements AiService {
 
 	@Override

@@ -20,11 +20,16 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class WellbeingService {
+
+	private static final Logger log = LoggerFactory.getLogger(WellbeingService.class);
 
 	/** Checked here, before any AI provider, so a crisis always gets the same safe answer. */
 	static final Pattern DISTRESS = Pattern.compile("suicid|kill myself|end my life|self.?harm|hurt myself|no reason to live|hopeless", Pattern.CASE_INSENSITIVE);
@@ -102,7 +107,12 @@ public class WellbeingService {
 		current.as(Patient.class);
 		if (history.isEmpty()) throw ApiException.badRequest("Write a message first");
 		if (DISTRESS.matcher(history.get(history.size() - 1).text()).find()) return new ChatMessage("assistant", CRISIS_REPLY, true);
-		return ai.reply(history);
+		try {
+			return ai.reply(history);
+		} catch (RuntimeException e) {
+			log.warn("AI chat reply failed", e);
+			throw new ApiException(HttpStatus.BAD_GATEWAY, "The assistant is unavailable right now. If you need support, please contact your doctor.");
+		}
 	}
 
 }
