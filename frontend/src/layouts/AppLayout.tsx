@@ -75,6 +75,18 @@ export function Logo({ light }: { light?: boolean }) {
   )
 }
 
+export function LanguageToggle() {
+  const { t, i18n } = useTranslation()
+  return (
+    <button
+      onClick={() => i18n.changeLanguage(i18n.language === 'bn' ? 'en' : 'bn')}
+      className="flex h-11 items-center rounded-lg px-3 text-sm font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-900"
+    >
+      {t('common.language')}
+    </button>
+  )
+}
+
 export function AppLayout() {
   const { user, logout } = useAuth()
   const { t } = useTranslation()
@@ -89,7 +101,7 @@ export function AppLayout() {
 
   const sidebar = (
     <div className="flex min-h-0 flex-1 flex-col">
-      <nav aria-label="Main" className="flex-1 space-y-5 overflow-y-auto p-3">
+      <nav aria-label={t('Main menu')} className="flex-1 space-y-5 overflow-y-auto p-3">
         {NAV[user.role].map((group, gi) => (
           <div key={gi}>
             {group.title && <p className="mb-1 px-3 text-xs font-semibold uppercase tracking-wider text-neutral-500">{t(`nav.group.${group.title}`)}</p>}
@@ -139,12 +151,12 @@ export function AppLayout() {
 
       {/* Mobile drawer */}
       {menuOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label={t('Menu')}>
           <div className="absolute inset-0 bg-neutral-900/40" onClick={() => setMenuOpen(false)} />
           <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-white shadow-xl">
             <div className="flex h-[72px] shrink-0 items-center justify-between px-4 pl-6">
               <Logo />
-              <button onClick={() => setMenuOpen(false)} aria-label="Close menu" className="grid size-11 place-items-center rounded-lg hover:bg-neutral-100"><X className="size-5" /></button>
+              <button onClick={() => setMenuOpen(false)} aria-label={t('Close menu')} className="grid size-11 place-items-center rounded-lg hover:bg-neutral-100"><X className="size-5" /></button>
             </div>
             {sidebar}
           </aside>
@@ -153,9 +165,10 @@ export function AppLayout() {
 
       <div className="lg:pl-64">
         <header className="sticky top-0 z-20 flex h-[72px] items-center gap-3 border-b border-neutral-900/10 bg-white px-4 sm:px-8">
-          <button onClick={() => setMenuOpen(true)} aria-label="Open menu" aria-expanded={menuOpen} className="grid size-11 place-items-center rounded-lg hover:bg-neutral-100 lg:hidden"><Menu className="size-5" /></button>
+          <button onClick={() => setMenuOpen(true)} aria-label={t('Open menu')} aria-expanded={menuOpen} className="grid size-11 place-items-center rounded-lg hover:bg-neutral-100 lg:hidden"><Menu className="size-5" /></button>
           <div className="lg:hidden"><Logo /></div>
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
+            <LanguageToggle />
             <NotificationBell />
             <div className="hidden text-right sm:block">
               <p className="text-sm font-medium leading-tight">{user.name}</p>

@@ -27,7 +27,7 @@ export function NotificationBell() {
       <button
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        aria-label={`${t('common.notifications')}${unread ? ` (${unread} unread)` : ''}`}
+        aria-label={`${t('common.notifications')}${unread ? ` (${t('{{count}} unread', { count: unread })})` : ''}`}
         className="relative rounded-lg p-2 text-neutral-600 hover:bg-neutral-100"
       >
         <Bell className="size-5" />
@@ -42,7 +42,7 @@ export function NotificationBell() {
           <ul className="max-h-96 overflow-y-auto">
             {q.data?.length ? q.data.map((n) => (
               <li key={n.id} className={`border-b border-neutral-50 px-4 py-3 text-sm ${n.read ? 'text-neutral-500' : 'bg-brand-50/50 text-neutral-900'}`}>
-                <p>{n.text}</p>
+                <p>{t(n.text)}</p>
                 <p className="mt-1 text-xs text-neutral-500">{formatDateTime(n.createdAt)}</p>
               </li>
             )) : <li className="px-4 py-6 text-center text-sm text-neutral-500">{t('common.noNotifications')}</li>}

@@ -6,6 +6,7 @@
 - **Backend:** Spring Boot 4.2 API in `backend/` with every endpoint the frontend uses, PostgreSQL, and the demo data.
 - **Sign-in:** Keycloak with email and password; new accounts are created by the API; doctors need admin approval.
 - **AI:** Google Gemini (`gemini-flash-lite-latest`) writes report summaries and wellbeing chat replies, in English or Bangla. Crisis messages always get the fixed safety reply and never reach the AI. When Gemini is busy (503, 429 or 500) the call is retried twice, 1 s then 2 s apart, before the patient sees "the assistant is unavailable".
+- **Bangla:** every page is translated; the header button switches language and the choice is saved. Page text uses the English sentence as its key, so a sentence missing from `frontend/src/i18n/bn.json` shows in English. Server-written text (notifications, most error messages, AI replies, demo data) stays English unless its exact sentence is in `bn.json`.
 - **Tests:** 28 backend tests; the frontend's business-rule tests also pass against the live API.
 
 ## Not built yet

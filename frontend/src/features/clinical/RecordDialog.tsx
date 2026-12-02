@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Plus, Trash2 } from 'lucide-react'
 import { useFieldArray, useForm } from 'react-hook-form'
+import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 import { api } from '../../api/client'
 import type { Appointment } from '../../api/types'
@@ -21,6 +22,7 @@ const recordSchema = z.object({
 type RecordForm = z.infer<typeof recordSchema>
 
 export function RecordDialog({ appointment, onClose }: { appointment: Appointment | null; onClose: () => void }) {
+  const { t } = useTranslation()
   const { register, control, handleSubmit, reset, formState: { errors } } = useForm<RecordForm>({
     resolver: zodResolver(recordSchema),
     defaultValues: { diagnosis: '', notes: '', prescriptions: [{ medicine: '', dosage: '', duration: '' }] },
@@ -32,20 +34,20 @@ export function RecordDialog({ appointment, onClose }: { appointment: Appointmen
   )
 
   return (
-    <Dialog open={!!appointment} onClose={onClose} title={`Diagnosis for ${appointment?.patientName ?? ''}`} wide>
+    <Dialog open={!!appointment} onClose={onClose} title={t('Diagnosis for {{name}}', { name: appointment?.patientName ?? '' })} wide>
       <form onSubmit={handleSubmit((v) => save.mutate(v))} noValidate className="space-y-4">
-        <p className="rounded-lg bg-neutral-50 px-3 py-2 text-sm text-neutral-600">Reason for visit: {appointment?.reason}</p>
+        <p className="rounded-lg bg-neutral-50 px-3 py-2 text-sm text-neutral-600">{t('Reason for visit:')} {appointment?.reason}</p>
         <Field label="Diagnosis" required error={errors.diagnosis?.message}><Input {...register('diagnosis')} /></Field>
         <Field label="Notes and advice"><Textarea {...register('notes')} /></Field>
 
         <fieldset className="space-y-3">
-          <legend className="text-sm font-medium text-neutral-700">Prescription</legend>
+          <legend className="text-sm font-medium text-neutral-700">{t('Prescription')}</legend>
           {rx.fields.map((f, i) => (
             <div key={f.id} className="grid grid-cols-[1fr_1fr_1fr_auto] items-end gap-2">
               <Field label="Medicine" required error={errors.prescriptions?.[i]?.medicine?.message}><Input {...register(`prescriptions.${i}.medicine`)} /></Field>
-              <Field label="Dosage" required error={errors.prescriptions?.[i]?.dosage?.message}><Input placeholder="1 tablet twice daily" {...register(`prescriptions.${i}.dosage`)} /></Field>
-              <Field label="Duration" required error={errors.prescriptions?.[i]?.duration?.message}><Input placeholder="7 days" {...register(`prescriptions.${i}.duration`)} /></Field>
-              <Button type="button" variant="ghost" size="sm" className="mb-1" onClick={() => rx.remove(i)} aria-label={`Remove medicine ${i + 1}`}><Trash2 className="size-4" /></Button>
+              <Field label="Dosage" required error={errors.prescriptions?.[i]?.dosage?.message}><Input placeholder={t('1 tablet twice daily')} {...register(`prescriptions.${i}.dosage`)} /></Field>
+              <Field label="Duration" required error={errors.prescriptions?.[i]?.duration?.message}><Input placeholder={t('7 days')} {...register(`prescriptions.${i}.duration`)} /></Field>
+              <Button type="button" variant="ghost" size="sm" className="mb-1" onClick={() => rx.remove(i)} aria-label={t('Remove medicine {{n}}', { n: i + 1 })}><Trash2 className="size-4" /></Button>
             </div>
           ))}
           <Button type="button" variant="secondary" size="sm" onClick={() => rx.append({ medicine: '', dosage: '', duration: '' })}>

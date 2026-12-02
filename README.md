@@ -156,7 +156,7 @@ AI is used for exactly four functions: **report summaries, donor ranking, mood t
 | Web frontend | React 19, TypeScript 7, Vite 8, React Router |
 | UI components | Tailwind CSS 4 with small in-house accessible components (native `<dialog>`, labelled fields), lucide icons, sonner toasts, Atkinson Hyperlegible Next |
 | Frontend data and forms | TanStack Query (server state), React Hook Form + Zod (validation) |
-| Frontend features | Recharts (mood trend, reports), oidc-client-ts (Keycloak login), react-i18next (English now; Bangla once every page is translated) |
+| Frontend features | Recharts (mood trend, reports), oidc-client-ts (Keycloak login), react-i18next (English and Bangla) |
 | Frontend testing | Vitest, React Testing Library, oxlint; GitHub Actions CI |
 | Mobile app | Patients and donors, push notifications, device location |
 | Database | PostgreSQL 16 with PostGIS, read replicas |

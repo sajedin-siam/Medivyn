@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import i18n from '../i18n'
 
 /** A mutation that shows a toast and refreshes the given queries when it succeeds. */
 export function useAction<TVars, TResult = unknown>(
@@ -12,9 +13,10 @@ export function useAction<TVars, TResult = unknown>(
     onSuccess: (result) => {
       opts.invalidate?.forEach((key) => qc.invalidateQueries({ queryKey: key }))
       const msg = typeof opts.success === 'function' ? opts.success(result) : opts.success
-      if (msg) toast.success(msg)
+      if (msg) toast.success(i18n.t(msg))
       opts.onSuccess?.(result)
     },
-    onError: (e: Error) => toast.error(e.message),
+    // server messages are English; the ones listed in bn.json show in Bangla
+    onError: (e: Error) => toast.error(i18n.t(e.message)),
   })
 }

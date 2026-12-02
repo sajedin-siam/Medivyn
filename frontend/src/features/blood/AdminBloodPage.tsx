@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Droplet } from 'lucide-react'
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
 import type { BloodRequest } from '../../api/types'
 import { EmptyState, PageHeader, QueryState } from '../../components/common'
@@ -11,6 +12,7 @@ import { BloodRequestCard } from './BloodRequestCard'
 import { BloodRequestDialog } from './BloodRequestDialog'
 
 export function AdminBloodPage() {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const reqs = useQuery({ queryKey: ['blood-requests'], queryFn: () => api.get<BloodRequest[]>('/blood-requests'), refetchInterval: 20_000 })
   const confirmDonation = useAction((id: string) => api.post(`/admin/blood-requests/${id}/confirm-donation`), {
@@ -27,7 +29,7 @@ export function AdminBloodPage() {
           <div className="space-y-4">
             {list.map((r) => (
               <BloodRequestCard key={r.id} r={r} showRequester actions={r.status === 'OPEN' && (
-                <Button size="sm" disabled={r.acceptedDonors === 0} title={r.acceptedDonors === 0 ? 'No donor has accepted yet' : undefined}
+                <Button size="sm" disabled={r.acceptedDonors === 0} title={r.acceptedDonors === 0 ? t('No donor has accepted yet') : undefined}
                   loading={confirmDonation.isPending && confirmDonation.variables === r.id} onClick={() => confirmDonation.mutate(r.id)}>
                   Confirm donation
                 </Button>

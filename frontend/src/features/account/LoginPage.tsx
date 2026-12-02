@@ -32,7 +32,7 @@ export function LoginPage() {
     try {
       await login(input)
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(t(e instanceof Error ? e.message : String(e)))
     } finally {
       setBusy(null)
     }

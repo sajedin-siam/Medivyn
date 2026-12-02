@@ -1,4 +1,6 @@
 import type { HTMLAttributes, TdHTMLAttributes, ThHTMLAttributes } from 'react'
+import { useTranslation } from 'react-i18next'
+import { translateChildren } from '../../i18n'
 import { cn } from '../../lib/format'
 
 export function Table({ className, ...props }: HTMLAttributes<HTMLTableElement>) {
@@ -8,8 +10,9 @@ export function Table({ className, ...props }: HTMLAttributes<HTMLTableElement>)
     </div>
   )
 }
-export function Th({ className, ...props }: ThHTMLAttributes<HTMLTableCellElement>) {
-  return <th scope="col" {...props} className={cn('border-b border-neutral-900/10 bg-neutral-50 px-4 py-2.5 text-sm font-medium text-neutral-500', className)} />
+export function Th({ className, children, ...props }: ThHTMLAttributes<HTMLTableCellElement>) {
+  const { t } = useTranslation()
+  return <th scope="col" {...props} className={cn('border-b border-neutral-900/10 bg-neutral-50 px-4 py-2.5 text-sm font-medium text-neutral-500', className)}>{translateChildren(children, t)}</th>
 }
 export function Td({ className, ...props }: TdHTMLAttributes<HTMLTableCellElement>) {
   return <td {...props} className={cn('border-b border-neutral-900/5 px-4 py-3 align-middle', className)} />

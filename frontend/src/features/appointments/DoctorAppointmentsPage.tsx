@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { CalendarDays } from 'lucide-react'
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api } from '../../api/client'
 import type { Appointment, MedicalRecord } from '../../api/types'
@@ -15,23 +16,25 @@ import { RecordList } from '../clinical/RecordList'
 import { AppointmentItem } from './AppointmentItem'
 
 function PatientHistoryDialog({ patient, onClose }: { patient: { id: string; name: string } | null; onClose: () => void }) {
+  const { t } = useTranslation()
   const q = useQuery({ queryKey: ['patient-records', patient?.id], queryFn: () => api.get<MedicalRecord[]>(`/patients/${patient!.id}/records`), enabled: !!patient })
   return (
-    <Dialog open={!!patient} onClose={onClose} title={`History: ${patient?.name ?? ''}`} wide>
-      {q.isPending ? <Spinner /> : q.data?.length ? <RecordList records={q.data} /> : <p className="text-sm text-neutral-500">No previous records.</p>}
+    <Dialog open={!!patient} onClose={onClose} title={t('History: {{name}}', { name: patient?.name ?? '' })} wide>
+      {q.isPending ? <Spinner /> : q.data?.length ? <RecordList records={q.data} /> : <p className="text-sm text-neutral-500">{t('No previous records.')}</p>}
     </Dialog>
   )
 }
 
 export function DoctorAppointmentsPage() {
+  const { t } = useTranslation()
   const appts = useQuery({ queryKey: ['appointments'], queryFn: () => api.get<Appointment[]>('/appointments') })
   const [recording, setRecording] = useState<Appointment | null>(null)
   const [history, setHistory] = useState<{ id: string; name: string } | null>(null)
 
   const actions = (a: Appointment) => <>
-    {a.meetingLink && <a href={a.meetingLink} target="_blank" rel="noreferrer" className={buttonClass('secondary', 'sm')}>Start session</a>}
+    {a.meetingLink && <a href={a.meetingLink} target="_blank" rel="noreferrer" className={buttonClass('secondary', 'sm')}>{t('Start session')}</a>}
     <Button size="sm" variant="secondary" onClick={() => setHistory({ id: a.patientId, name: a.patientName })}>History</Button>
-    <Link to={`/doctor/referrals?patient=${a.patientId}`} className={buttonClass('secondary', 'sm')}>Refer</Link>
+    <Link to={`/doctor/referrals?patient=${a.patientId}`} className={buttonClass('secondary', 'sm')}>{t('Refer')}</Link>
     <Button size="sm" onClick={() => setRecording(a)}>Record diagnosis</Button>
   </>
 
@@ -51,7 +54,7 @@ export function DoctorAppointmentsPage() {
             <div className="space-y-6">
               {groups.filter(([, items]) => items.length).map(([title, items]) => (
                 <Card key={title}>
-                  <CardHeader title={title} description={`${items.length} appointment${items.length > 1 ? 's' : ''}`} />
+                  <CardHeader title={title} description={t('{{count}} appointments', { count: items.length })} />
                   <ul className="divide-y divide-neutral-100">
                     {items.map((a) => <AppointmentItem key={a.id} a={a} who={a.patientName} actions={a.status === 'BOOKED' ? actions(a) : undefined} />)}
                   </ul>
