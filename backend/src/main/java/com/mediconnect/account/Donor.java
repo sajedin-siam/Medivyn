@@ -18,6 +18,9 @@ public class Donor extends User {
 	private Instant lastDonation;
 	/** Set after a donation; the donor cannot switch back on before it. */
 	private Instant eligibleFrom;
+	/** Where the donor usually is, shared from their device; used only for matching and never returned by the API. */
+	private Double latitude;
+	private Double longitude;
 
 	protected Donor() {
 	}
@@ -54,6 +57,24 @@ public class Donor extends User {
 
 	public void setLastDonation(Instant lastDonation) {
 		this.lastDonation = lastDonation;
+	}
+
+	public void setLocation(double latitude, double longitude) {
+		if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) throw ApiException.badRequest("That location is not valid");
+		this.latitude = latitude;
+		this.longitude = longitude;
+	}
+
+	public boolean hasLocation() {
+		return latitude != null && longitude != null;
+	}
+
+	public Double getLatitude() {
+		return latitude;
+	}
+
+	public Double getLongitude() {
+		return longitude;
 	}
 
 	public BloodGroup getBloodGroup() {

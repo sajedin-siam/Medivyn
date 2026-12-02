@@ -1,5 +1,7 @@
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import { translateChildren } from '../../i18n'
 import { cn } from '../../lib/format'
 
 const tones = {
@@ -13,10 +15,11 @@ const tones = {
 export type Tone = keyof typeof tones
 
 export function Badge({ tone = 'neutral', icon: Icon, children, className }: { tone?: Tone; icon?: LucideIcon; children: ReactNode; className?: string }) {
+  const { t } = useTranslation()
   return (
     <span className={cn('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-sm font-medium', tones[tone], className)}>
       {Icon && <Icon className="size-3.5 shrink-0" aria-hidden />}
-      {children}
+      {translateChildren(children, t)}
     </span>
   )
 }

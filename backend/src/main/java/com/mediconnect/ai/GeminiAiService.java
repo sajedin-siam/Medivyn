@@ -12,6 +12,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 
 /** Google Gemini through its REST API (app.ai.mode=gemini). */
 @Service
@@ -31,8 +32,12 @@ class GeminiAiService implements AiService {
 		tell them to call 999 or contact their doctor right away. Always reply in the same language as the user's latest message: \
 		English if they write in English, Bangla if they write in Bangla.""";
 
+	/** Gemini answers 503 or 429 when it is busy; those are retried this many times, waiting longer each time. */
+	static final int RETRIES = 2;
+
 	private final RestClient http;
 	private final String model;
+	Duration retryDelay = Duration.ofSeconds(1);
 
 	GeminiAiService(@Value("${app.ai.gemini.api-key}") String apiKey, @Value("${app.ai.gemini.model}") String model,
 			@Value("${app.ai.timeout-seconds}") int timeoutSeconds, @Value("${app.ai.gemini.url}") String url) {
@@ -67,8 +72,7 @@ class GeminiAiService implements AiService {
 	@SuppressWarnings("unchecked")
 	private String generate(String systemPrompt, List<Map<String, Object>> contents) {
 		Map<String, Object> body = Map.of("system_instruction", Map.of("parts", List.of(Map.of("text", systemPrompt))), "contents", contents);
-		Map<String, Object> res = http.post().uri("/models/{model}:generateContent", model).contentType(MediaType.APPLICATION_JSON)
-			.body(body).retrieve().body(Map.class);
+		Map<String, Object> res = post(body);
 		var candidates = (List<Map<String, Object>>) res.get("candidates");
 		if (candidates == null || candidates.isEmpty()) return null;
 		var content = (Map<String, Object>) candidates.get(0).get("content");
@@ -78,5 +82,24 @@ class GeminiAiService implements AiService {
 		var out = new StringBuilder();
 		parts.forEach(p -> { if (p.get("text") instanceof String t) out.append(t); });
 		return out.toString();
+	}
+
+	@SuppressWarnings("unchecked")
+	private Map<String, Object> post(Map<String, Object> body) {
+		for (int attempt = 0; ; attempt++) {
+			try {
+				return http.post().uri("/models/{model}:generateContent", model).contentType(MediaType.APPLICATION_JSON)
+					.body(body).retrieve().body(Map.class);
+			} catch (RestClientResponseException e) {
+				int code = e.getStatusCode().value();
+				if (attempt >= RETRIES || (code != 503 && code != 429 && code != 500)) throw e;
+			}
+			try {
+				Thread.sleep(retryDelay.multipliedBy(attempt + 1).toMillis());
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+				throw new IllegalStateException("interrupted while waiting to retry Gemini", e);
+			}
+		}
 	}
 }

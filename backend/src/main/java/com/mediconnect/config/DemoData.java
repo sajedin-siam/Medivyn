@@ -111,6 +111,7 @@ public class DemoData implements ApplicationRunner {
 	private void seed() {
 		String general = "MediConnect General Hospital";
 		var donor = new Donor("n1", "Rafiq Islam", "donor@demo.test", BloodGroup.O_POS);
+		donor.setLocation(23.7509, 90.3780);
 		donor.setLastDonation(day(-150, 10));
 		users.saveAll(List.of(
 			new Patient("p1", "Ayesha Rahman", "patient@demo.test"),
@@ -151,11 +152,11 @@ public class DemoData implements ApplicationRunner {
 			withId("rep2", new MedicalReport("p1", "blood-test.jpg", "image/jpeg", day(-30, 10), null, null))));
 
 		hospitals.saveAll(List.of(
-			new Hospital("h1", general, "Dhanmondi", 0, List.of("Cardiology", "Mental Health", "Orthopedics", "Pediatrics", "ICU"), Hospital.Capacity.AVAILABLE, true),
-			new Hospital("h2", "Northside Medical Center", "Uttara", 14.2, List.of("Cardiology", "Cardiac Surgery", "ICU"), Hospital.Capacity.LIMITED, true),
-			new Hospital("h3", "Lakeview Hospital", "Gulshan", 6.8, List.of("Cardiac Surgery", "Neurology", "ICU", "Oncology"), Hospital.Capacity.AVAILABLE, true),
-			new Hospital("h4", "Riverside Clinic", "Mohammadpur", 3.1, List.of("Pediatrics", "Orthopedics"), Hospital.Capacity.UNCONFIRMED, true),
-			new Hospital("h5", "Eastgate Hospital", "Rampura", 8.4, List.of("Oncology", "Neurology", "Dialysis"), Hospital.Capacity.AVAILABLE, false)));
+			new Hospital("h1", general, "Dhanmondi", 0, List.of("Cardiology", "Mental Health", "Orthopedics", "Pediatrics", "ICU"), Hospital.Capacity.AVAILABLE, true).at(23.7461, 90.3742),
+			new Hospital("h2", "Northside Medical Center", "Uttara", 14.2, List.of("Cardiology", "Cardiac Surgery", "ICU"), Hospital.Capacity.LIMITED, true).at(23.8759, 90.3795),
+			new Hospital("h3", "Lakeview Hospital", "Gulshan", 6.8, List.of("Cardiac Surgery", "Neurology", "ICU", "Oncology"), Hospital.Capacity.AVAILABLE, true).at(23.7925, 90.4078),
+			new Hospital("h4", "Riverside Clinic", "Mohammadpur", 3.1, List.of("Pediatrics", "Orthopedics"), Hospital.Capacity.UNCONFIRMED, true).at(23.7662, 90.3589),
+			new Hospital("h5", "Eastgate Hospital", "Rampura", 8.4, List.of("Oncology", "Neurology", "Dialysis"), Hospital.Capacity.AVAILABLE, false).at(23.7612, 90.4209)));
 
 		var rf3 = new Referral("p1", "Ayesha Rahman", "d1", "Dr. Tanvir Hasan", "h2", "Northside Medical Center", "ICU", "Post-operative monitoring", day(-5, 10));
 		rf3.respond(Referral.Status.DECLINED, "No ICU beds this week");

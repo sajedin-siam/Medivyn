@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Search, Stethoscope } from 'lucide-react'
 import { useDeferredValue, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import { api } from '../../api/client'
 import type { Doctor } from '../../api/types'
@@ -13,6 +14,7 @@ import { formatTaka } from '../../lib/format'
 import { BookDialog } from './BookDialog'
 
 export function FindDoctorsPage() {
+  const { t } = useTranslation()
   const [params] = useSearchParams()
   const [term, setTerm] = useState(params.get('q') ?? '')
   const q = useDeferredValue(term)
@@ -24,7 +26,7 @@ export function FindDoctorsPage() {
       <PageHeader title="Find a doctor" description="Search by name, specialty or department, then book in person or online." />
       <div className="relative mb-6 max-w-xl">
         <Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-neutral-400" aria-hidden />
-        <Input className="pl-9" placeholder="e.g. Cardiology, Dr. Farhana" value={term} onChange={(e) => setTerm(e.target.value)} aria-label="Search doctors" />
+        <Input className="pl-9" placeholder={t('e.g. Cardiology, Dr. Farhana')} value={term} onChange={(e) => setTerm(e.target.value)} aria-label={t('Search doctors')} />
       </div>
       <QueryState query={doctors}>
         {(list) => list.length ? (
@@ -41,7 +43,7 @@ export function FindDoctorsPage() {
                   </div>
                 </div>
                 <p className="mt-4 text-sm text-neutral-600">{d.hospital}</p>
-                <p className="text-sm text-neutral-600">Consultation fee: <span className="font-medium text-neutral-900">{formatTaka(d.fee)}</span></p>
+                <p className="text-sm text-neutral-600">{t('Consultation fee:')} <span className="font-medium text-neutral-900">{formatTaka(d.fee)}</span></p>
                 <Button className="mt-4" onClick={() => setBooking(d)}>Book appointment</Button>
               </Card>
             ))}

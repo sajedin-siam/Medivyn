@@ -123,6 +123,14 @@ describe('API business rules', () => {
     await expect(call('PATCH', '/donor/profile', { active: true })).rejects.toMatchObject({ status: 409 })
   })
 
+  it('saves a donor location without ever returning it', async () => {
+    as('DONOR')
+    const saved = await call<DonorProfile>('PUT', '/donor/location', { latitude: 23.75, longitude: 90.37 })
+    expect(saved.locationShared).toBe(true)
+    expect(JSON.stringify(saved)).not.toContain('23.75')
+    await expect(call('PUT', '/donor/location', { latitude: 123, longitude: 90 })).rejects.toMatchObject({ status: 400 })
+  })
+
   it('never exposes donor locations in alerts', async () => {
     as('DONOR')
     const alerts = await call<object[]>('GET', '/donor/alerts')

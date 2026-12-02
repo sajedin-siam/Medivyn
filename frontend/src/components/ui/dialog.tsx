@@ -1,10 +1,12 @@
 import { X } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 
 /** Native <dialog>: focus trap, Esc to close and backdrop come from the browser. */
 export function Dialog({ open, onClose, title, children, wide }: {
   open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean
 }) {
+  const { t } = useTranslation()
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const d = ref.current
@@ -24,8 +26,8 @@ export function Dialog({ open, onClose, title, children, wide }: {
       {open && (
         <div>
           <div className="flex items-center justify-between border-b border-neutral-900/5 px-6 py-5">
-            <h2 id="dialog-title" className="text-lg font-medium">{title}</h2>
-            <button onClick={onClose} className="rounded-md p-1 text-neutral-500 hover:bg-neutral-100" aria-label="Close">
+            <h2 id="dialog-title" className="text-lg font-medium">{t(title)}</h2>
+            <button onClick={onClose} className="rounded-md p-1 text-neutral-500 hover:bg-neutral-100" aria-label={t('Close')}>
               <X className="size-5" />
             </button>
           </div>

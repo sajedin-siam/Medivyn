@@ -24,6 +24,10 @@ public abstract class User extends BaseEntity {
 	@Column(nullable = false, unique = true)
 	private String email;
 
+	/** Optional, for SMS alerts. Digits with an optional leading +. */
+	@Column(length = 20)
+	private String phone;
+
 	protected User() {
 	}
 
@@ -41,5 +45,13 @@ public abstract class User extends BaseEntity {
 
 	public String getEmail() {
 		return email;
+	}
+
+	public String getPhone() {
+		return phone;
+	}
+
+	public void setPhone(String phone) {
+		this.phone = phone == null || phone.isBlank() ? null : phone.trim();
 	}
 }

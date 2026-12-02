@@ -35,7 +35,7 @@ MediConnect is a web and mobile platform that manages the daily work of a hospit
 - **finds nearby blood donors quickly** while keeping every donor's location private, and
 - **supports mental wellbeing** with a private journal, mood trends and an AI chatbot.
 
-> **Current state of this repository:** it holds the **web frontend** (React, in `frontend/`), a static landing page and the **Spring Boot backend** (a modular monolith in `backend/`), with Docker Compose for PostgreSQL and Keycloak. The frontend also runs on its own in **mock mode**, where an in-browser fake API with the same demo data stands in for the backend. Not built yet: Kafka, Temporal, Redis, PostGIS distance matching, S3 object storage, real SSLCommerz/bKash checkout, SMS/email/push channels and HL7 FHIR exchange. Payments run as an instant sandbox behind their interface. The AI features use Google Gemini when a key is set, and sample answers otherwise. The SRS document is not committed yet.
+> **Current state of this repository:** it holds the **web frontend** (React, in `frontend/`), a static landing page and the **Spring Boot backend** (a modular monolith in `backend/`), with Docker Compose for PostgreSQL and Keycloak. The frontend also runs on its own in **mock mode**, where an in-browser fake API with the same demo data stands in for the backend. Not built yet: Kafka, Temporal, Redis, real SSLCommerz/bKash checkout, push notifications and HL7 FHIR exchange. Reports go to local disk or an S3-compatible bucket, notifications can also go by email and SMS, and donors are matched by distance from the hospital. Payments run as an instant sandbox behind their interface. The AI features use Google Gemini when a key is set, and sample answers otherwise. The SRS document is not committed yet.
 
 ---
 
@@ -156,7 +156,7 @@ AI is used for exactly four functions: **report summaries, donor ranking, mood t
 | Web frontend | React 19, TypeScript 7, Vite 8, React Router |
 | UI components | Tailwind CSS 4 with small in-house accessible components (native `<dialog>`, labelled fields), lucide icons, sonner toasts, Atkinson Hyperlegible Next |
 | Frontend data and forms | TanStack Query (server state), React Hook Form + Zod (validation) |
-| Frontend features | Recharts (mood trend, reports), oidc-client-ts (Keycloak login), react-i18next (English now; Bangla once every page is translated) |
+| Frontend features | Recharts (mood trend, reports), oidc-client-ts (Keycloak login), react-i18next (English and Bangla) |
 | Frontend testing | Vitest, React Testing Library, oxlint; GitHub Actions CI |
 | Mobile app | Patients and donors, push notifications, device location |
 | Database | PostgreSQL 16 with PostGIS, read replicas |
@@ -340,7 +340,11 @@ server.port=8080
 spring.datasource.url=${DB_URL:jdbc:postgresql://localhost:5432/mediconnect}
 spring.datasource.username=${DB_USERNAME:mediconnect}
 spring.datasource.password=${DB_PASSWORD:mediconnect}
-spring.jpa.hibernate.ddl-auto=update
+# Flyway builds the schema from db/migration; Hibernate only checks that the entities match it
+spring.jpa.hibernate.ddl-auto=validate
+# a database made earlier by ddl-auto=update already has the V1 tables, so it starts at V1 instead of failing
+spring.flyway.baseline-on-migrate=true
+spring.flyway.baseline-version=1
 spring.jpa.open-in-view=false
 spring.jpa.properties.hibernate.auto_quote_keyword=true
 

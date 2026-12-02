@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { BookHeart, Lock, Share2, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
 import type { Doctor, JournalEntry } from '../../api/types'
 import { EmptyState, MoodIcon, PageHeader, QueryState } from '../../components/common'
@@ -15,6 +16,7 @@ import { cn, formatDate } from '../../lib/format'
 import { moodLabel } from '../../lib/mood'
 
 function NewEntry() {
+  const { t } = useTranslation()
   const [mood, setMood] = useState<JournalEntry['mood'] | null>(null)
   const [text, setText] = useState('')
   const save = useAction(() => api.post('/journal', { mood, text }), { success: 'Entry saved privately', invalidate: [['journal']], onSuccess: () => { setMood(null); setText('') } })
@@ -24,7 +26,7 @@ function NewEntry() {
       <CardBody>
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(undefined) }}>
           <fieldset>
-            <legend className="sr-only">Mood from 1 (very low) to 5 (very good)</legend>
+            <legend className="sr-only">{t('Mood from 1 (very low) to 5 (very good)')}</legend>
             <div className="grid grid-cols-5 gap-2">
               {([1, 2, 3, 4, 5] as const).map((m) => (
                 <label key={m} className={cn('flex cursor-pointer flex-col items-center gap-1.5 rounded-lg border px-1 py-3 text-center text-sm font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-600', mood === m ? 'border-accent-600 bg-accent-50 text-accent-800' : 'border-neutral-200 text-neutral-700 hover:border-accent-600')}>
@@ -35,7 +37,7 @@ function NewEntry() {
               ))}
             </div>
           </fieldset>
-          <Textarea aria-label="Journal entry" value={text} onChange={(e) => setText(e.target.value)} placeholder="Write about your day, your thoughts or anything on your mind…" />
+          <Textarea aria-label={t('Journal entry')} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('Write about your day, your thoughts or anything on your mind…')} />
           <div className="flex justify-end"><Button type="submit" disabled={!mood || !text.trim()} loading={save.isPending}>Save entry</Button></div>
         </form>
       </CardBody>
@@ -44,20 +46,21 @@ function NewEntry() {
 }
 
 function ShareDialog({ entry, onClose }: { entry: JournalEntry | null; onClose: () => void }) {
+  const { t } = useTranslation()
   const doctors = useQuery({ queryKey: ['my-doctors'], queryFn: () => api.get<Doctor[]>('/my-doctors'), enabled: !!entry })
   const update = useAction((sharedWith: string[]) => api.put(`/journal/${entry!.id}`, { sharedWith }), { invalidate: [['journal']] })
   const [shared, setShared] = useState<string[]>(entry?.sharedWith ?? [])
   return (
     <Dialog open={!!entry} onClose={onClose} title="Share with a doctor">
-      <p className="mb-4 text-sm text-neutral-600">Only the doctors you tick can read this entry. You can stop sharing at any time.</p>
+      <p className="mb-4 text-sm text-neutral-600">{t('Only the doctors you tick can read this entry. You can stop sharing at any time.')}</p>
       <div className="space-y-2">
         {doctors.data?.length ? doctors.data.map((d) => (
           <label key={d.id} className="flex items-center gap-3 rounded-lg border border-neutral-200 p-3">
             <input type="checkbox" className="size-4 accent-brand-700" checked={shared.includes(d.id)}
               onChange={(e) => setShared((s) => (e.target.checked ? [...s, d.id] : s.filter((x) => x !== d.id)))} />
-            <span><span className="block text-sm font-medium">{d.name}</span><span className="block text-xs text-neutral-500">{d.specialty}</span></span>
+            <span><span className="block text-sm font-medium">{d.name}</span><span className="block text-xs text-neutral-500">{t(d.specialty)}</span></span>
           </label>
-        )) : <p className="text-sm text-neutral-500">You can share with doctors you have an appointment with.</p>}
+        )) : <p className="text-sm text-neutral-500">{t('You can share with doctors you have an appointment with.')}</p>}
       </div>
       <div className="mt-5 flex justify-end gap-2">
         <Button variant="secondary" onClick={onClose}>Cancel</Button>
@@ -68,6 +71,7 @@ function ShareDialog({ entry, onClose }: { entry: JournalEntry | null; onClose: 
 }
 
 export function JournalPage() {
+  const { t } = useTranslation()
   const journal = useQuery({ queryKey: ['journal'], queryFn: () => api.get<JournalEntry[]>('/journal') })
   const [sharing, setSharing] = useState<JournalEntry | null>(null)
   const [confirmDialog, ask] = useConfirm()
@@ -88,7 +92,7 @@ export function JournalPage() {
                     <span className="text-sm text-neutral-500">· {formatDate(e.date)}</span>
                     <span className="ml-auto">
                       {e.sharedWith.length
-                        ? <Badge tone="accent">Shared with {e.sharedWith.length} doctor{e.sharedWith.length > 1 ? 's' : ''}</Badge>
+                        ? <Badge tone="accent">{t('Shared with {{count}} doctors', { count: e.sharedWith.length })}</Badge>
                         : <Badge><Lock className="mr-1 size-3" aria-hidden /> Private</Badge>}
                     </span>
                   </div>

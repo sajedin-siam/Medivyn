@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
 import type { AuditEntry } from '../../api/types'
 import { EmptyState, PageHeader, QueryState } from '../../components/common'
@@ -10,12 +11,13 @@ import { Table, Td, Th } from '../../components/ui/table'
 import { formatDateTime } from '../../lib/format'
 
 export function AuditPage() {
+  const { t } = useTranslation()
   const q = useQuery({ queryKey: ['audit'], queryFn: () => api.get<AuditEntry[]>('/admin/audit') })
   const [filter, setFilter] = useState('')
   return (
     <>
       <PageHeader title="Audit history" description="Insert-only record of who changed what and when. Entries cannot be edited or deleted." />
-      <Input className="mb-4 max-w-sm" placeholder="Filter by person, action or record" aria-label="Filter audit history" value={filter} onChange={(e) => setFilter(e.target.value)} />
+      <Input className="mb-4 max-w-sm" placeholder={t('Filter by person, action or record')} aria-label={t('Filter audit history')} value={filter} onChange={(e) => setFilter(e.target.value)} />
       <Card>
         <QueryState query={q}>
           {(list) => {

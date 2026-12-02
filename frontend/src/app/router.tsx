@@ -1,4 +1,5 @@
 import { lazy, type ComponentType, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { createBrowserRouter, Link } from 'react-router'
 import { RequireRole } from '../auth/RequireRole'
 const AdminDashboardPage = page(() => import('../features/admin/AdminDashboardPage'), 'AdminDashboardPage')
@@ -35,12 +36,13 @@ function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, n
 }
 
 function NotFound() {
+  const { t } = useTranslation()
   return (
     <div className="grid min-h-[60vh] place-items-center text-center">
       <div>
         <p className="text-5xl font-bold text-brand-700">404</p>
-        <p className="mt-2 text-neutral-600">This page does not exist.</p>
-        <Link to="/" className="mt-4 inline-block font-medium text-brand-700 hover:underline">Go home</Link>
+        <p className="mt-2 text-neutral-600">{t('This page does not exist.')}</p>
+        <Link to="/" className="mt-4 inline-block font-medium text-brand-700 hover:underline">{t('Go home')}</Link>
       </div>
     </div>
   )

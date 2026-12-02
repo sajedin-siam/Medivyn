@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Video, Building } from 'lucide-react'
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
 import type { Appointment, AppointmentType, Doctor } from '../../api/types'
 import { Button } from '../../components/ui/button'
@@ -12,6 +13,7 @@ import { cn, formatTaka, formatTime, localDate } from '../../lib/format'
 const today = () => localDate()
 
 export function BookDialog({ doctor, onClose }: { doctor: Doctor | null; onClose: () => void }) {
+  const { t } = useTranslation()
   const [date, setDate] = useState(today())
   const [slot, setSlot] = useState<string | null>(null)
   const [type, setType] = useState<AppointmentType>('IN_PERSON')
@@ -32,18 +34,18 @@ export function BookDialog({ doctor, onClose }: { doctor: Doctor | null; onClose
   )
 
   return (
-    <Dialog open={!!doctor} onClose={onClose} title={doctor ? `Book with ${doctor.name}` : ''}>
+    <Dialog open={!!doctor} onClose={onClose} title={doctor ? t('Book with {{name}}', { name: doctor.name }) : ''}>
       {doctor && (
         <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); book.mutate(undefined) }}>
-          <p className="text-sm text-neutral-600">{doctor.specialty} · {doctor.hospital} · Fee {formatTaka(doctor.fee)}</p>
+          <p className="text-sm text-neutral-600">{t(doctor.specialty)} · {doctor.hospital} · {t('Fee')} {formatTaka(doctor.fee)}</p>
 
           <fieldset>
-            <legend className="mb-2 text-sm font-medium text-neutral-700">Visit type</legend>
+            <legend className="mb-2 text-sm font-medium text-neutral-700">{t('Visit type')}</legend>
             <div className="grid grid-cols-2 gap-2">
               {([['IN_PERSON', 'In person', Building], ['ONLINE', 'Online session', Video]] as const).map(([v, label, Icon]) => (
                 <label key={v} className={cn('flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-medium has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-600', type === v ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-neutral-200 text-neutral-600')}>
                   <input type="radio" name="type" className="sr-only" checked={type === v} onChange={() => setType(v)} />
-                  <Icon className="size-4" aria-hidden /> {label}
+                  <Icon className="size-4" aria-hidden /> {t(label)}
                 </label>
               ))}
             </div>
@@ -54,8 +56,8 @@ export function BookDialog({ doctor, onClose }: { doctor: Doctor | null; onClose
           </Field>
 
           <fieldset>
-            <legend className="mb-2 text-sm font-medium text-neutral-700">Available times</legend>
-            {slots.isPending ? <p className="text-sm text-neutral-500">Loading times…</p> : slots.data?.length ? (
+            <legend className="mb-2 text-sm font-medium text-neutral-700">{t('Available times')}</legend>
+            {slots.isPending ? <p className="text-sm text-neutral-500">{t('Loading times…')}</p> : slots.data?.length ? (
               <div className="grid grid-cols-4 gap-2">
                 {slots.data.map((s) => (
                   <button type="button" key={s} onClick={() => setSlot(s)} aria-pressed={slot === s}
@@ -64,11 +66,11 @@ export function BookDialog({ doctor, onClose }: { doctor: Doctor | null; onClose
                   </button>
                 ))}
               </div>
-            ) : <p className="text-sm text-neutral-500">No free times on this day. Try another date.</p>}
+            ) : <p className="text-sm text-neutral-500">{t('No free times on this day. Try another date.')}</p>}
           </fieldset>
 
           <Field label="Reason for visit" required>
-            <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Briefly describe your symptoms" required />
+            <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('Briefly describe your symptoms')} required />
           </Field>
 
           <div className="flex justify-end gap-2">

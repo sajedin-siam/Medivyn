@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Banknote, CreditCard, Receipt, Smartphone } from 'lucide-react'
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
 import type { Bill, PaymentMethod } from '../../api/types'
 import { EmptyState, PageHeader, QueryState, StatCard, StatusBadge } from '../../components/common'
@@ -18,6 +19,7 @@ const METHODS = [
 ] as const
 
 function PayDialog({ bill, onClose }: { bill: Bill | null; onClose: () => void }) {
+  const { t } = useTranslation()
   const [method, setMethod] = useState<PaymentMethod>('MOBILE')
   const pay = useAction(
     () => api.post<Bill & { redirectUrl?: string }>(`/bills/${bill!.id}/pay`, { method }),
@@ -37,18 +39,18 @@ function PayDialog({ bill, onClose }: { bill: Bill | null; onClose: () => void }
             <p className="text-2xl font-semibold">{formatTaka(bill.amount)}</p>
           </div>
           <fieldset className="space-y-2">
-            <legend className="mb-2 text-sm font-medium text-neutral-700">Payment method</legend>
+            <legend className="mb-2 text-sm font-medium text-neutral-700">{t('Payment method')}</legend>
             {METHODS.map((m) => (
               <label key={m.value} className={cn('flex cursor-pointer items-start gap-3 rounded-lg border p-3', method === m.value ? 'border-brand-600 bg-brand-50' : 'border-neutral-200')}>
                 <input type="radio" name="method" className="mt-1 accent-brand-700" checked={method === m.value} onChange={() => setMethod(m.value)} />
                 <m.icon className="mt-0.5 size-5 text-neutral-600" aria-hidden />
-                <span><span className="block text-sm font-medium">{m.label}</span><span className="block text-xs text-neutral-500">{m.note}</span></span>
+                <span><span className="block text-sm font-medium">{t(m.label)}</span><span className="block text-xs text-neutral-500">{t(m.note)}</span></span>
               </label>
             ))}
           </fieldset>
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={onClose}>Cancel</Button>
-            <Button loading={pay.isPending} onClick={() => pay.mutate(undefined)}>Pay {formatTaka(bill.amount)}</Button>
+            <Button loading={pay.isPending} onClick={() => pay.mutate(undefined)}>{t('Pay {{amount}}', { amount: formatTaka(bill.amount) })}</Button>
           </div>
         </div>
       )}
@@ -57,6 +59,7 @@ function PayDialog({ bill, onClose }: { bill: Bill | null; onClose: () => void }
 }
 
 export function PatientBillsPage() {
+  const { t } = useTranslation()
   const bills = useQuery({ queryKey: ['bills'], queryFn: () => api.get<Bill[]>('/bills') })
   const [paying, setPaying] = useState<Bill | null>(null)
   return (
@@ -74,14 +77,14 @@ export function PatientBillsPage() {
               <Card>
                 {list.length ? (
                   <Table>
-                    <thead><tr><Th>Date</Th><Th>Description</Th><Th>Amount</Th><Th>Status</Th><Th><span className="sr-only">Action</span></Th></tr></thead>
+                    <thead><tr><Th>Date</Th><Th>Description</Th><Th>Amount</Th><Th>Status</Th><Th><span className="sr-only">{t('Action')}</span></Th></tr></thead>
                     <tbody>
                       {list.map((b) => (
                         <tr key={b.id}>
                           <Td>{formatDate(b.createdAt)}</Td>
                           <Td className="font-medium">{b.description}</Td>
                           <Td>{formatTaka(b.amount)}</Td>
-                          <Td><StatusBadge status={b.status} />{b.paidWith && <span className="ml-2 text-sm text-neutral-600">by {METHODS.find((m) => m.value === b.paidWith)?.label ?? humanize(b.paidWith)}</span>}</Td>
+                          <Td><StatusBadge status={b.status} />{b.paidWith && <span className="ml-2 text-sm text-neutral-600">{t('by {{method}}', { method: t(METHODS.find((m) => m.value === b.paidWith)?.label ?? humanize(b.paidWith)) })}</span>}</Td>
                           <Td className="text-right">{b.status === 'UNPAID' && <Button size="sm" onClick={() => setPaying(b)}>Pay now</Button>}</Td>
                         </tr>
                       ))}

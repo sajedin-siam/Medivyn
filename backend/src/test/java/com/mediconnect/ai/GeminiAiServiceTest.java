@@ -22,6 +22,7 @@ class GeminiAiServiceTest {
 	final AtomicReference<String> lastPath = new AtomicReference<>();
 	final AtomicReference<String> lastKey = new AtomicReference<>();
 	volatile String reply;
+	final java.util.concurrent.atomic.AtomicInteger busyAnswersLeft = new java.util.concurrent.atomic.AtomicInteger();
 
 	@BeforeEach
 	void start() throws IOException {
@@ -30,9 +31,10 @@ class GeminiAiServiceTest {
 			lastPath.set(ex.getRequestURI().getPath());
 			lastKey.set(ex.getRequestHeaders().getFirst("x-goog-api-key"));
 			lastRequest.set(new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
-			byte[] out = reply.getBytes(StandardCharsets.UTF_8);
+			boolean busy = busyAnswersLeft.getAndDecrement() > 0;
+			byte[] out = (busy ? "{\"error\":{\"code\":503}}" : reply).getBytes(StandardCharsets.UTF_8);
 			ex.getResponseHeaders().add("Content-Type", "application/json");
-			ex.sendResponseHeaders(200, out.length);
+			ex.sendResponseHeaders(busy ? 503 : 200, out.length);
 			ex.getResponseBody().write(out);
 			ex.close();
 		});
@@ -45,7 +47,9 @@ class GeminiAiServiceTest {
 	}
 
 	GeminiAiService service() {
-		return new GeminiAiService("test-key", "gemini-test", 5, "http://127.0.0.1:" + server.getAddress().getPort());
+		var s = new GeminiAiService("test-key", "gemini-test", 5, "http://127.0.0.1:" + server.getAddress().getPort());
+		s.retryDelay = java.time.Duration.ofMillis(1);
+		return s;
 	}
 
 	static String answer(String text) {
@@ -79,5 +83,16 @@ class GeminiAiServiceTest {
 		assertTrue(service().summarizeReport("x.png", "image/png", new byte[] {1}).isEmpty());
 		reply = "{\"candidates\":[]}";
 		assertTrue(service().summarizeReport("x.png", "image/png", new byte[] {1}).isEmpty());
+	}
+
+	@Test
+	void retriesWhileGeminiIsBusyThenGivesUp() {
+		reply = answer("Breathe slowly.");
+		busyAnswersLeft.set(GeminiAiService.RETRIES);
+		assertEquals("Breathe slowly.", service().reply(List.of(new ChatMessage("user", "hi", null))).text());
+
+		busyAnswersLeft.set(GeminiAiService.RETRIES + 1);
+		org.junit.jupiter.api.Assertions.assertThrows(org.springframework.web.client.HttpServerErrorException.class,
+			() -> service().reply(List.of(new ChatMessage("user", "hi", null))));
 	}
 }
