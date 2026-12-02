@@ -41,6 +41,7 @@ public class AccountService {
 			case DOCTOR -> new Doctor(id, name, email, r.specialty().trim(), r.specialty().trim(), defaultHospital, new BigDecimal(1000), Doctor.Status.PENDING);
 			case HOSPITAL_ADMIN -> throw new IllegalStateException();
 		};
+		user.setPhone(r.phone());
 		users.save(user);
 		if (user instanceof Doctor) {
 			users.findAdmins().forEach(a -> notifications.notify(a.getId(), name + " registered as a doctor and is waiting for approval."));

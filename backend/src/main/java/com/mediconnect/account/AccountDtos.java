@@ -29,7 +29,8 @@ public interface AccountDtos {
 		@Pattern(regexp = ".*\\d.*", message = "Include at least one number") String password,
 		@NotNull(message = "Choose patient, donor or doctor") Role role,
 		BloodGroup bloodGroup,
-		@Size(max = 80) String specialty) {
+		@Size(max = 80) String specialty,
+		@Pattern(regexp = "\\+?[0-9]{10,15}", message = "Enter a valid phone number, digits only") String phone) {
 	}
 
 	record RegisterResponse(String id, String name, String email, Role role, boolean pending) {

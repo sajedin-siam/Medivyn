@@ -7,6 +7,7 @@ import { EmptyState, PageHeader, QueryState, StatusBadge } from '../../component
 import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
 import { Card, CardBody, CardHeader } from '../../components/ui/card'
+import { toast } from 'sonner'
 import { useAction } from '../../hooks/useAction'
 import { formatDate, formatDateTime } from '../../lib/format'
 
@@ -16,6 +17,14 @@ function ProfileCard({ p }: { p: DonorProfile }) {
     success: (r) => (r.active ? 'You are now available to donate' : 'You will not receive requests'),
     invalidate: [['donor-profile']],
   })
+  const locate = useAction((pos: GeolocationPosition) => api.put<DonorProfile>('/donor/location', { latitude: pos.coords.latitude, longitude: pos.coords.longitude }), {
+    success: 'Location saved. You will get requests from hospitals near it.',
+    invalidate: [['donor-profile']],
+  })
+  const shareLocation = () => navigator.geolocation?.getCurrentPosition(
+    (pos) => locate.mutate(pos),
+    () => toast.error(t('Could not get your location. Allow location access and try again.')),
+  )
   const recovering = !!p.eligibleFrom && new Date(p.eligibleFrom) > new Date()
   return (
     <Card>
@@ -26,6 +35,11 @@ function ProfileCard({ p }: { p: DonorProfile }) {
             {t('Status:')} <Badge tone={p.active ? 'success' : 'neutral'}>{p.active ? 'Active' : 'Inactive'}</Badge>
           </p>
           <p className="mt-1 text-sm text-neutral-500">{t('Last donation:')} {p.lastDonation ? formatDate(p.lastDonation) : t('none recorded')}</p>
+          <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-neutral-500">
+            <MapPin className="size-4" aria-hidden />
+            {t(p.locationShared ? 'Location shared for matching' : 'No location shared: you may get requests from far away')}
+            <Button size="sm" variant="ghost" loading={locate.isPending} onClick={shareLocation}>{p.locationShared ? 'Update my location' : 'Use my current location'}</Button>
+          </p>
           {recovering && <p className="mt-1 text-sm text-amber-700">{t('Recovery period until {{date}}. You can set yourself active after that.', { date: formatDate(p.eligibleFrom!) })}</p>}
         </div>
         <label className="flex items-center gap-3">

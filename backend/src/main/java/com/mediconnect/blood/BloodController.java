@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -19,6 +20,9 @@ import org.springframework.web.bind.annotation.RestController;
 class BloodController {
 
 	record ActiveRequest(@NotNull Boolean active) {
+	}
+
+	record LocationRequest(@NotNull Double latitude, @NotNull Double longitude) {
 	}
 
 	record AnswerRequest(@NotNull(message = "Answer accept or decline") DonorResponse.Answer response) {
@@ -64,6 +68,12 @@ class BloodController {
 	@PreAuthorize("hasRole('DONOR')")
 	DonorProfileDto setActive(@Valid @RequestBody ActiveRequest body) {
 		return service.setActive(body.active());
+	}
+
+	@PutMapping("/donor/location")
+	@PreAuthorize("hasRole('DONOR')")
+	DonorProfileDto setLocation(@Valid @RequestBody LocationRequest body) {
+		return service.setLocation(body.latitude(), body.longitude());
 	}
 
 	@GetMapping("/donor/alerts")

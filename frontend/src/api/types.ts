@@ -137,6 +137,7 @@ export interface DonorProfile {
   active: boolean
   lastDonation: string | null
   eligibleFrom: string | null // set while in the recovery period
+  locationShared: boolean // the coordinates themselves are never returned
 }
 
 export interface JournalEntry {
@@ -201,4 +202,5 @@ export interface RegisterRequest {
   role: Role
   bloodGroup?: BloodGroup
   specialty?: string
+  phone?: string
 }

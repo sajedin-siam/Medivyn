@@ -87,7 +87,7 @@ export function seed() {
     { id: 'br2', requesterId: 'a1', requesterName: 'Nusrat Jahan (admin)', bloodGroup: 'B-', units: 1, hospital: 'MediConnect General Hospital', area: 'Dhanmondi', urgent: false, status: 'OPEN', notifiedDonors: 3, acceptedDonors: 0, remindersSent: 1, createdAt: day(-1) },
   ]
 
-  const donorProfile: DonorProfile = { bloodGroup: 'O+', active: true, lastDonation: day(-150), eligibleFrom: null }
+  const donorProfile: DonorProfile = { bloodGroup: 'O+', active: true, lastDonation: day(-150), eligibleFrom: null, locationShared: true }
   const donorAlerts: DonorAlert[] = [
     { id: 'da1', requestId: 'br1', bloodGroup: 'O+', units: 2, hospital: 'MediConnect General Hospital', area: 'Dhanmondi', urgent: true, response: 'PENDING', createdAt: hoursAgo(3) },
     { id: 'da0', requestId: 'brx', bloodGroup: 'O+', units: 1, hospital: 'Riverside Clinic', area: 'Mohammadpur', urgent: false, response: 'DECLINED', createdAt: day(-40) },

@@ -10,6 +10,7 @@ export const registerSchema = z
     role: z.enum(['PATIENT', 'DOCTOR', 'DONOR']),
     bloodGroup: z.enum(BLOOD_GROUPS).optional(),
     specialty: z.string().optional(),
+    phone: z.union([z.literal(''), z.string().trim().regex(/^\+?\d{10,15}$/, 'Enter a valid phone number, digits only')]).optional(),
   })
   .refine((v) => v.password === v.confirm, { path: ['confirm'], message: 'Passwords do not match' })
   .refine((v) => v.role !== 'DONOR' || !!v.bloodGroup, { path: ['bloodGroup'], message: 'Donors must choose a blood group' })

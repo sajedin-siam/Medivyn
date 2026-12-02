@@ -284,6 +284,12 @@ const routes: [string, string, Handler][] = [
     p.active = b.active
     return p
   }],
+  ['PUT', '/donor/location', (_p, b: { latitude: number; longitude: number }) => {
+    requireRole('DONOR')
+    if (Math.abs(b.latitude) > 90 || Math.abs(b.longitude) > 180) fail(400, 'That location is not valid')
+    db.donorProfile.locationShared = true
+    return db.donorProfile
+  }],
   ['GET', '/donor/alerts', () => { requireRole('DONOR'); return db.donorAlerts }],
   ['POST', '/donor/alerts/:id/respond', (p, b: { response: 'ACCEPTED' | 'DECLINED' }) => {
     requireRole('DONOR')

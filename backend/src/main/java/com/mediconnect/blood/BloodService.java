@@ -39,7 +39,8 @@ public class BloodService {
 		}
 	}
 
-	public record DonorProfileDto(BloodGroup bloodGroup, boolean active, Instant lastDonation, Instant eligibleFrom) {
+	/** locationShared says whether a location is saved; the coordinates themselves are never returned. */
+	public record DonorProfileDto(BloodGroup bloodGroup, boolean active, Instant lastDonation, Instant eligibleFrom, boolean locationShared) {
 	}
 
 	public record NewBloodRequest(@NotNull(message = "Choose a blood group") BloodGroup bloodGroup,
@@ -133,9 +134,16 @@ public class BloodService {
 		return profileOf(d);
 	}
 
+	@Transactional
+	public DonorProfileDto setLocation(double latitude, double longitude) {
+		Donor d = donors.findById(current.as(Donor.class).getId()).orElseThrow();
+		d.setLocation(latitude, longitude);
+		return profileOf(d);
+	}
+
 	private static DonorProfileDto profileOf(Donor d) {
 		Instant now = Instant.now();
-		return new DonorProfileDto(d.getBloodGroup(), d.isActive(), d.getLastDonation(), d.inRecovery(now) ? d.getEligibleFrom() : null);
+		return new DonorProfileDto(d.getBloodGroup(), d.isActive(), d.getLastDonation(), d.inRecovery(now) ? d.getEligibleFrom() : null, d.hasLocation());
 	}
 
 	@Transactional(readOnly = true)

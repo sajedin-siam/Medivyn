@@ -22,6 +22,8 @@ public class Hospital extends BaseEntity {
 	@Enumerated(EnumType.STRING)
 	private Capacity capacity;
 	private boolean acceptsReferrals;
+	private Double latitude;
+	private Double longitude;
 
 	@ElementCollection(fetch = FetchType.EAGER)
 	@OrderColumn
@@ -45,6 +47,20 @@ public class Hospital extends BaseEntity {
 		this.services.addAll(services);
 		this.capacity = capacity;
 		this.acceptsReferrals = acceptsReferrals;
+	}
+
+	public Hospital at(double latitude, double longitude) {
+		this.latitude = latitude;
+		this.longitude = longitude;
+		return this;
+	}
+
+	public Double getLatitude() {
+		return latitude;
+	}
+
+	public Double getLongitude() {
+		return longitude;
 	}
 
 	public boolean offers(String service) {

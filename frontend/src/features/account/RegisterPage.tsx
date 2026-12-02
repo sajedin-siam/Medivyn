@@ -22,7 +22,7 @@ export function RegisterPage() {
   })
   const role = watch('role')
   const submit = useAction(
-    ({ confirm: _c, ...body }: RegisterForm) => api.post<{ pending: boolean }>('/accounts/register', body),
+    ({ confirm: _c, phone, ...body }: RegisterForm) => api.post<{ pending: boolean }>('/accounts/register', { ...body, phone: phone || undefined }),
     { onSuccess: (r) => setDone(r) },
   )
 
@@ -58,6 +58,9 @@ export function RegisterPage() {
               </fieldset>
               <Field label="Full name" required error={errors.name?.message}><Input autoComplete="name" {...register('name')} /></Field>
               <Field label="Email" required error={errors.email?.message}><Input type="email" autoComplete="email" {...register('email')} /></Field>
+              <Field label="Mobile number (optional)" error={errors.phone?.message} hint="For SMS alerts, e.g. +8801712345678">
+                <Input type="tel" autoComplete="tel" inputMode="tel" {...register('phone')} />
+              </Field>
               {role === 'DONOR' && (
                 <Field label="Blood group" required error={errors.bloodGroup?.message} hint="Your location is only used for matching and is never shown to anyone.">
                   <Select {...register('bloodGroup')} defaultValue=""><option value="" disabled>{t('Select')}</option>{BLOOD_GROUPS.map((g) => <option key={g}>{g}</option>)}</Select>
