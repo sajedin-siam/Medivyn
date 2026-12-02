@@ -24,6 +24,8 @@ Also listed at the top of the README.
 
 ## Before you deploy
 
+Step-by-step hosting on a free Oracle Cloud server: [DEPLOY.md](DEPLOY.md). The production setup is in `deploy/`.
+
 - **Google sign-in** won't work until you set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`; the README explains the Google setup.
 - **Secrets:** the database password, the API's Keycloak secret and the report encryption key all have development defaults. Set real values outside your machine.
 - **Gemini data terms:** check Google's terms before real patient data goes to Gemini (on the free tier Google may use it to improve its products).

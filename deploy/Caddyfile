@@ -1,0 +1,32 @@
+# One address for everything. Caddy gets and renews the HTTPS certificate for DOMAIN by itself.
+{$DOMAIN} {
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+
+	# Keycloak runs under /sso (the app itself uses /auth/callback)
+	handle /sso/* {
+		reverse_proxy keycloak:8080
+	}
+
+	# "/" is the landing page (index.html); any other path without a file extension is a page of the
+	# React app (app.html), the same rule as the Vite dev server. Missing files still get a 404.
+	handle {
+		root * /srv
+		@appPage {
+			not path /
+			not path *.*
+		}
+		rewrite @appPage /app.html
+		file_server
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}

@@ -325,6 +325,8 @@ The REST endpoints the backend must provide are listed in `frontend/src/mock/ser
 
 For production, `npm run build` creates static files in `frontend/dist/`, which are served from the CDN in front of the API gateway. The host must serve `index.html` (the landing page) at `/` and **`app.html` for every other path that is not a file**, so links such as `/patient/bills` open the app directly.
 
+To put the whole system online on one free Oracle Cloud server (Docker, HTTPS, backups), follow **[DEPLOY.md](DEPLOY.md)**.
+
 ---
 
 ## Configuration
