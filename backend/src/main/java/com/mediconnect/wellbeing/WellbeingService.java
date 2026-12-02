@@ -7,6 +7,7 @@ import com.mediconnect.account.User;
 import com.mediconnect.account.UserRepository;
 import com.mediconnect.ai.AiService;
 import com.mediconnect.ai.ChatMessage;
+import com.mediconnect.ai.Redactor;
 import com.mediconnect.appointment.AppointmentRepository;
 import com.mediconnect.common.ApiException;
 import jakarta.validation.constraints.Max;
@@ -104,11 +105,11 @@ public class WellbeingService {
 	}
 
 	public ChatMessage chat(List<ChatMessage> history) {
-		current.as(Patient.class);
+		Patient p = current.as(Patient.class);
 		if (history.isEmpty()) throw ApiException.badRequest("Write a message first");
 		if (DISTRESS.matcher(history.get(history.size() - 1).text()).find()) return new ChatMessage("assistant", CRISIS_REPLY, true);
 		try {
-			return ai.reply(history);
+			return ai.reply(history.stream().map(m -> new ChatMessage(m.role(), Redactor.redact(m.text(), p.getName()), m.distress())).toList());
 		} catch (RuntimeException e) {
 			log.warn("AI chat reply failed", e);
 			throw new ApiException(HttpStatus.BAD_GATEWAY, "The assistant is unavailable right now. If you need support, please contact your doctor.");

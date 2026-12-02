@@ -69,6 +69,7 @@ public class ReportService {
 	}
 
 	/** The summary is a bonus: if the AI service fails, the upload still succeeds without one. */
+	// shortcut: the file goes to the AI as uploaded, name and IDs included, since a PDF or photo cannot be redacted without OCR; add OCR redaction before real patient data
 	private String summarize(String name, String type, byte[] content) {
 		try {
 			return ai.summarizeReport(name, type, content).orElse(null);

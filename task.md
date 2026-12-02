@@ -13,7 +13,7 @@
 Also listed at the top of the README.
 
 - **Payments:** card and bKash mark a bill paid instantly, as a sandbox; there's no real SSLCommerz or bKash checkout yet. Cash still waits for staff to mark it paid.
-- **AI privacy:** personal details are not stripped before report files and chat messages go to Google.
+- **AI privacy:** chat messages have the patient's name, emails and phone or ID numbers replaced before they go to Google (`ai/Redactor`), but uploaded report files still go as they are, since a PDF or photo needs OCR to redact.
 - **Blood donor matching:** donors are matched by blood-group compatibility only, not by distance, because a request only names the hospital, not its location.
 - **Infrastructure:** no Kafka, Temporal, Redis, S3 storage, SMS/email/push notifications or HL7 FHIR. Uploaded reports are encrypted and stored on local disk instead of S3, and notifications appear only in the app's bell.
 
