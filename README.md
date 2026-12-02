@@ -112,7 +112,7 @@ MediConnect is a web and mobile platform that manages the daily work of a hospit
 ### Accessibility and usability
 Built for people who may be unwell, older, anxious or on a phone:
 
-- **Atkinson Hyperlegible Next**, a typeface drawn for low-vision readers, with Hind Siliguri for Bangla; no text smaller than 14px for body content
+- **Atkinson Hyperlegible Next**, a typeface drawn for low-vision readers, with Anek Bangla for Bangla; no text smaller than 14px for body content
 - Every status (Booked, Paid, Pending, Declined and so on) shows an **icon and a word**, never colour alone
 - Required fields are marked, errors appear next to the field with an icon, and buttons are at least 44px tall on touch screens
 - Full keyboard use with visible focus; dialogs use the native `<dialog>`; motion is turned off for users who ask for reduced motion

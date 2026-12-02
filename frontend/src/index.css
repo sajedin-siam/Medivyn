@@ -21,7 +21,7 @@
 
   --radius-xl: 1.25rem;
 
-  --font-sans: 'Atkinson Hyperlegible Next', 'Hind Siliguri', 'Noto Sans Bengali', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Atkinson Hyperlegible Next', 'Anek Bangla', 'Noto Sans Bengali', ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {
@@ -30,6 +30,14 @@
   }
   h1, h2 {
     letter-spacing: -0.015em;
+  }
+  /* Bangla: tight tracking squeezes conjuncts, and vowel signs above and below need taller lines */
+  :lang(bn) {
+    line-height: 1.6;
+  }
+  :lang(bn) h1, :lang(bn) h2 {
+    letter-spacing: 0;
+    line-height: 1.35;
   }
   /* Tailwind 4 resets buttons to the default cursor */
   button:not(:disabled), [role='button'] {
