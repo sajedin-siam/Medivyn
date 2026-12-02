@@ -5,7 +5,7 @@
 - **Frontend:** patient, doctor, donor and hospital-admin portals, with a demo (mock) mode that needs no backend.
 - **Backend:** Spring Boot 4.2 API in `backend/` with every endpoint the frontend uses, PostgreSQL, and the demo data.
 - **Sign-in:** Keycloak with email and password; new accounts are created by the API; doctors need admin approval.
-- **AI:** Google Gemini (`gemini-flash-lite-latest`) writes report summaries and wellbeing chat replies, in English or Bangla. Crisis messages always get the fixed safety reply and never reach the AI.
+- **AI:** Google Gemini (`gemini-flash-lite-latest`) writes report summaries and wellbeing chat replies, in English or Bangla. Crisis messages always get the fixed safety reply and never reach the AI. When Gemini is busy (503, 429 or 500) the call is retried twice, 1 s then 2 s apart, before the patient sees "the assistant is unavailable".
 - **Tests:** 28 backend tests; the frontend's business-rule tests also pass against the live API.
 
 ## Not built yet
@@ -14,7 +14,6 @@ Also listed at the top of the README.
 
 - **Payments:** card and bKash mark a bill paid instantly, as a sandbox; there's no real SSLCommerz or bKash checkout yet. Cash still waits for staff to mark it paid.
 - **AI privacy:** personal details are not stripped before report files and chat messages go to Google.
-- **AI retries:** if Gemini is busy (error 503), the patient sees "the assistant is unavailable"; nothing retries or falls back to another model.
 - **Blood donor matching:** donors are matched by blood-group compatibility only, not by distance, because a request only names the hospital, not its location.
 - **Infrastructure:** no Kafka, Temporal, Redis, S3 storage, SMS/email/push notifications or HL7 FHIR. Uploaded reports are encrypted and stored on local disk instead of S3, and notifications appear only in the app's bell.
 
