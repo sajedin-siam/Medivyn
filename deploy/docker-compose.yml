@@ -1,0 +1,104 @@
+# Production: the whole app on one server. Run from this folder:  docker compose up -d --build
+# Settings come from deploy/.env (copy .env.example and fill it in).
+name: mediconnect
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mediconnect
+      POSTGRES_USER: mediconnect
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in deploy/.env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mediconnect"]
+      interval: 5s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    restart: unless-stopped
+    # production mode; the realm (clients, roles, demo users) is imported only the first time
+    command: start --import-realm
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://db:5432/keycloak
+      KC_DB_USERNAME: mediconnect
+      KC_DB_PASSWORD: ${DB_PASSWORD}
+      KC_HOSTNAME: https://${DOMAIN:?set DOMAIN in deploy/.env}/sso
+      KC_HTTP_RELATIVE_PATH: /sso
+      # Caddy terminates HTTPS in front of it
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      # lets the backend reach Keycloak on its address inside the server
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD in deploy/.env}
+      KEYCLOAK_BACKEND_SECRET: ${KEYCLOAK_BACKEND_SECRET:?set KEYCLOAK_BACKEND_SECRET in deploy/.env}
+      APP_URL: https://${DOMAIN}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-set-GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-set-GOOGLE_CLIENT_SECRET}
+    volumes:
+      - ../keycloak:/opt/keycloak/data/import:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+  backend:
+    build: ../backend
+    restart: unless-stopped
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/mediconnect
+      DB_USERNAME: mediconnect
+      DB_PASSWORD: ${DB_PASSWORD}
+      KEYCLOAK_URL: http://keycloak:8080/sso
+      KEYCLOAK_PUBLIC_URL: https://${DOMAIN}/sso
+      KEYCLOAK_BACKEND_SECRET: ${KEYCLOAK_BACKEND_SECRET}
+      REPORTS_ENCRYPTION_KEY: ${REPORTS_ENCRYPTION_KEY:?set REPORTS_ENCRYPTION_KEY in deploy/.env}
+      DEMO_DATA: ${DEMO_DATA:-false}
+      AI_MODE: ${AI_MODE:-mock}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      EMAIL_ENABLED: ${EMAIL_ENABLED:-false}
+      SMTP_HOST: ${SMTP_HOST:-localhost}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      EMAIL_FROM: ${EMAIL_FROM:-MediConnect <no-reply@mediconnect.local>}
+      SMS_ENABLED: ${SMS_ENABLED:-false}
+      SMS_URL: ${SMS_URL:-}
+      SMS_API_KEY: ${SMS_API_KEY:-}
+    volumes:
+      - reports:/data
+    depends_on:
+      db:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/web.Dockerfile
+      args:
+        KEYCLOAK_URL: https://${DOMAIN}/sso/realms/mediconnect
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+      - keycloak
+
+volumes:
+  pgdata:
+  reports:
+  caddy_data:
+  caddy_config:

@@ -60,13 +60,13 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": true,
       "redirectUris": [
-        "http://localhost:5173/*"
+        "${APP_URL}/*"
       ],
       "webOrigins": [
-        "http://localhost:5173"
+        "${APP_URL}"
       ],
       "attributes": {
-        "post.logout.redirect.uris": "http://localhost:5173/*",
+        "post.logout.redirect.uris": "${APP_URL}/*",
         "pkce.code.challenge.method": "S256"
       }
     },
