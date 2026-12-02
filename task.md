@@ -23,7 +23,7 @@ Also listed at the top of the README.
 - **Secrets:** the database password, the API's Keycloak secret and the report encryption key all have development defaults. Set real values outside your machine.
 - **Gemini data terms:** check Google's terms before real patient data goes to Gemini (on the free tier Google may use it to improve its products).
 - **Login security:** the email and password form sends the password straight from your page to Keycloak, which bypasses any two-factor login you add in Keycloak later.
-- **Database tables** are created automatically on startup, with no migration scripts.
+- **Database changes:** Flyway applies `backend/src/main/resources/db/migration` on startup and Hibernate only validates. When an entity changes, add a new `V<n>__<what>.sql`; never edit an applied one. Tests use H2 with Flyway off, so try a new migration against PostgreSQL before committing.
 
 ## To run it
 
