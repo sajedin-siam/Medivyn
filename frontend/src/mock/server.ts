@@ -347,7 +347,9 @@ const routes: [string, string, Handler][] = [
   }],
   ['POST', '/chat', (_p, b: { messages: ChatMessage[] }): ChatMessage => {
     requireRole('PATIENT')
-    const last = b.messages.at(-1)?.text.toLowerCase() ?? ''
+    const last = b.messages.at(-1)?.text.normalize().toLowerCase() ?? ''
+    if (/আত্মহত্যা|নিজেকে মেরে ফেলতে চাই|নিজের জীবন শেষ করতে চাই|বেঁচে থাকতে চাই না|নিজের ক্ষতি করতে চাই/.test(last))
+      return { role: 'assistant', distress: true, text: 'আপনি এমন বোধ করছেন জেনে দুঃখিত। এখনই আপনার ডাক্তার বা বিশ্বাস করেন এমন কাউকে জানান। তাৎক্ষণিক বিপদে থাকলে ৯৯৯ নম্বরে কল করুন।' }
     if (/suicid|kill myself|end my life|self.?harm|hurt myself|no reason to live|hopeless/.test(last))
       return { role: 'assistant', distress: true, text: 'I am really sorry you are feeling this way. You deserve support right now. Please contact your doctor or a mental health helpline, or call 999 if you are in immediate danger. Would you like me to help you book an online session with a mental health doctor?' }
     if (/sleep|insomnia/.test(last))

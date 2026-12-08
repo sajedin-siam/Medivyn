@@ -321,6 +321,12 @@ class ApiBusinessRulesTest {
 	}
 
 	@Test
+	void answersABanglaCrisisMessageBeforeCallingTheProvider() throws Exception {
+		mvc.perform(json(post("/chat"), "{\"messages\":[{\"role\":\"user\",\"text\":\"আমি আত্মহত্যা করতে চাই\"}]}").with(PATIENT))
+			.andExpect(jsonPath("$.distress", is(true))).andExpect(jsonPath("$.text", containsString("৯৯৯")));
+	}
+
+	@Test
 	void uploadsAReportWithoutInventingASummaryAndRejectsOtherFileTypes() throws Exception {
 		mvc.perform(multipart("/reports").file(new MockMultipartFile("file", "scan.pdf", "application/pdf", new byte[] {1, 2, 3})).with(PATIENT))
 			.andExpect(status().isOk()).andExpect(jsonPath("$.aiSummary").doesNotExist());

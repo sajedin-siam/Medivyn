@@ -15,6 +15,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.text.Normalizer;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +35,11 @@ public class WellbeingService {
 
 	/** Checked here, before any AI provider, so a crisis always gets the same safe answer. */
 	static final Pattern DISTRESS = Pattern.compile("suicid|kill myself|end my life|self.?harm|hurt myself|no reason to live|hopeless", Pattern.CASE_INSENSITIVE);
+
+	static final Pattern BANGLA_DISTRESS = Pattern.compile(
+		"আত্মহত্যা|নিজেকে মেরে ফেলতে চাই|নিজের জীবন শেষ করতে চাই|বেঁচে থাকতে চাই না|নিজের ক্ষতি করতে চাই");
+	static final String BANGLA_CRISIS_REPLY = "আপনি এমন বোধ করছেন জেনে দুঃখিত। এখনই আপনার ডাক্তার বা বিশ্বাস করেন এমন কাউকে জানান। "
+		+ "তাৎক্ষণিক বিপদে থাকলে ৯৯৯ নম্বরে কল করুন।";
 
 	static final String CRISIS_REPLY = "I am really sorry you are feeling this way. You deserve support right now. Please contact your doctor or a mental health helpline, "
 		+ "or call 999 if you are in immediate danger. Would you like me to help you book an online session with a mental health doctor?";
@@ -107,7 +113,9 @@ public class WellbeingService {
 	public ChatMessage chat(List<ChatMessage> history) {
 		Patient p = current.as(Patient.class);
 		if (history.isEmpty()) throw ApiException.badRequest("Write a message first");
-		if (DISTRESS.matcher(history.get(history.size() - 1).text()).find()) return new ChatMessage("assistant", CRISIS_REPLY, true);
+		String latest = Normalizer.normalize(history.get(history.size() - 1).text(), Normalizer.Form.NFC);
+		if (BANGLA_DISTRESS.matcher(latest).find()) return new ChatMessage("assistant", BANGLA_CRISIS_REPLY, true);
+		if (DISTRESS.matcher(latest).find()) return new ChatMessage("assistant", CRISIS_REPLY, true);
 		try {
 			return ai.reply(history.stream().map(m -> new ChatMessage(m.role(), Redactor.redact(m.text(), p.getName()), m.distress())).toList());
 		} catch (RuntimeException e) {
