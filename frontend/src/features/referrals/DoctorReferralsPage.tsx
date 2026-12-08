@@ -71,7 +71,7 @@ function NewReferralDialog({ open, onClose, initialPatient, preset }: {
           </fieldset>
         )}
         <Field label="Reason and clinical summary" required><Textarea value={reason} onChange={(e) => setReason(e.target.value)} required /></Field>
-        <p className="text-xs text-neutral-500">{t('If the hospital accepts, the patient’s medical reports are sent to it automatically.')}</p>
+        <p className="text-xs text-neutral-500">{t('If the hospital accepts, its staff can download the patient’s available report files.')}</p>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
           <Button type="submit" disabled={!patientId || !hospitalId || !reason.trim()} loading={send.isPending}><Send className="size-4" /> Send referral</Button>

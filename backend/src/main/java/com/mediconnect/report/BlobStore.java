@@ -20,6 +20,8 @@ interface BlobStore {
 
 	void put(String name, byte[] data);
 
+	byte[] get(String name);
+
 	/** A folder on this server's disk: fine for one server, lost if the disk is. */
 	@Component
 	@ConditionalOnProperty(name = "app.reports.store", havingValue = "local", matchIfMissing = true)
@@ -40,6 +42,15 @@ interface BlobStore {
 				throw new UncheckedIOException(e);
 			}
 		}
+		@Override
+		public byte[] get(String name) {
+			try {
+				return Files.readAllBytes(dir.resolve(name));
+			} catch (IOException e) {
+				throw new UncheckedIOException(e);
+			}
+		}
+
 	}
 
 	/** An S3 bucket, or any S3-compatible store (MinIO, Cloudflare R2) when an endpoint is set; shared by every server. */
@@ -67,5 +78,10 @@ interface BlobStore {
 		public void put(String name, byte[] data) {
 			s3.putObject(b -> b.bucket(bucket).key("reports/" + name).contentType("application/octet-stream"), RequestBody.fromBytes(data));
 		}
+		@Override
+		public byte[] get(String name) {
+			return s3.getObjectAsBytes(b -> b.bucket(bucket).key("reports/" + name)).asByteArray();
+		}
+
 	}
 }

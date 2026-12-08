@@ -67,6 +67,8 @@ export interface Bill {
 }
 
 export interface MedicalReport {
+  hasFile?: boolean
+  patientName?: string
   id: string
   patientId: string
   fileName: string

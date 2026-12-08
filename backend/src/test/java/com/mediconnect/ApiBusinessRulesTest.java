@@ -242,6 +242,34 @@ class ApiBusinessRulesTest {
 	}
 
 	@Test
+	void sharedReportIsListedForTheReceivingHospital() throws Exception {
+		String body = mvc.perform(multipart("/reports")
+			.file(new MockMultipartFile("file", "report.pdf", "application/pdf", new byte[] {1, 2, 3}))
+			.with(PATIENT)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+		String id = JsonPath.read(body, "$.id");
+		mvc.perform(json(post("/reports/{id}/send", id), "{\"hospitalId\":\"h1\"}").with(PATIENT))
+			.andExpect(status().isOk());
+		mvc.perform(get("/hospital/reports").with(ADMIN)).andExpect(status().isOk())
+			.andExpect(jsonPath("$[0].id", is(id)));
+		mvc.perform(get("/reports/{id}/file", id).with(ADMIN)).andExpect(status().isOk())
+			.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().bytes(new byte[] {1, 2, 3}));
+		users.save(new com.mediconnect.account.HospitalAdmin("a4", "Other Hospital Admin", "other-admin@example.test", "h4"));
+		mvc.perform(get("/reports/{id}/file", id).with(as("a4", Role.HOSPITAL_ADMIN))).andExpect(status().isNotFound());
+		mvc.perform(get("/reports/{id}/file", id).with(OTHER_PATIENT)).andExpect(status().isNotFound());
+	}
+
+	@Test
+	void acceptingAReferralSharesTheExistingOriginalReport() throws Exception {
+		String body = mvc.perform(multipart("/reports")
+			.file(new MockMultipartFile("file", "lab.pdf", "application/pdf", new byte[] {3, 2, 1}))
+			.with(as("p3", Role.PATIENT))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+		String id = JsonPath.read(body, "$.id");
+		mvc.perform(json(post("/referrals/rf2/respond"), "{\"status\":\"ACCEPTED\"}").with(ADMIN)).andExpect(status().isOk());
+		mvc.perform(get("/reports/{id}/file", id).with(ADMIN)).andExpect(status().isOk())
+			.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().bytes(new byte[] {3, 2, 1}));
+	}
+
+	@Test
 	void registersAPatientThroughKeycloak() throws Exception {
 		when(keycloak.createUser(eq("Mina Das"), eq("mina@demo.test"), any(), eq(Role.PATIENT))).thenReturn("kc-mina");
 		mvc.perform(json(post("/accounts/register"), "{\"name\":\"Mina Das\",\"email\":\"Mina@demo.test\",\"password\":\"secret123\",\"role\":\"PATIENT\"}"))

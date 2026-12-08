@@ -171,3 +171,5 @@ docker compose exec -T backend tar xzf - -C /data < ~/backups/reports-2026-12-03
 - A hospital admin account and the hospital itself are created only by the demo data today. Real use needs the first admin to be set up by hand (create the user in Keycloak with the `HOSPITAL_ADMIN` role and a matching row in the database); this is not automated yet.
 - Leave `REPORTS_EXTERNAL_SUMMARIES=false` unless your deployment is approved to send original report files to Gemini. `AI_MODE=gemini` enables live chat and requires a Gemini key.
 - The Keycloak admin console is reachable from the internet at `/sso/admin`; keep `KEYCLOAK_ADMIN_PASSWORD` long and secret.
+
+Reports shared before the hospital access migration must be shared again. Historical name-only delivery markers do not grant access.

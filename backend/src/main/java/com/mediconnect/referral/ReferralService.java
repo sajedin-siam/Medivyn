@@ -107,7 +107,7 @@ public class ReferralService {
 		if (!ref.getHospitalId().equals(admin.getHospitalId())) throw ApiException.forbidden("This referral was sent to another hospital");
 		String note = a.note() == null || a.note().isBlank() ? null : a.note().trim();
 		ref.respond(a.status(), note);
-		if (a.status() == Referral.Status.ACCEPTED) reports.shareAllWith(ref.getPatientId(), ref.getHospitalName());
+		if (a.status() == Referral.Status.ACCEPTED) reports.shareAllWith(ref.getPatientId(), ref.getHospitalId());
 		notifications.notify(ref.getFromDoctorId(), ref.getHospitalName() + " responded to the referral for " + ref.getPatientName() + ": "
 			+ a.status().name().replace('_', ' ').toLowerCase() + ".");
 		audit.record(admin.getName(), "Referral " + a.status().name().toLowerCase(), ref.getPatientName());

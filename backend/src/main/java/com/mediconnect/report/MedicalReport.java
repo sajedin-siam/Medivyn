@@ -2,13 +2,13 @@ package com.mediconnect.report;
 
 import com.mediconnect.common.BaseEntity;
 import jakarta.persistence.Column;
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.OrderColumn;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 
 @Entity
 public class MedicalReport extends BaseEntity {
@@ -23,10 +23,10 @@ public class MedicalReport extends BaseEntity {
 	/** Where the encrypted file is stored; null for demo rows that have no file. */
 	private String storageKey;
 
-	/** Names of the hospitals the report was sent to. */
-	@ElementCollection(fetch = FetchType.EAGER)
-	@OrderColumn
-	private List<String> sentTo = new ArrayList<>();
+	@ElementCollection
+	@CollectionTable(name = "medical_report_hospital", joinColumns = @JoinColumn(name = "report_id"))
+	@Column(name = "hospital_id", nullable = false)
+	private Set<String> hospitalIds = new HashSet<>();
 
 	protected MedicalReport() {
 	}
@@ -40,8 +40,12 @@ public class MedicalReport extends BaseEntity {
 		this.storageKey = storageKey;
 	}
 
-	public void sendTo(String hospitalName) {
-		if (!sentTo.contains(hospitalName)) sentTo.add(hospitalName);
+	void shareWith(String hospitalId) {
+		hospitalIds.add(hospitalId);
+	}
+
+	String getStorageKey() {
+		return storageKey;
 	}
 
 	public String getPatientId() {
@@ -64,7 +68,7 @@ public class MedicalReport extends BaseEntity {
 		return aiSummary;
 	}
 
-	public List<String> getSentTo() {
-		return sentTo;
+	Set<String> getHospitalIds() {
+		return hospitalIds;
 	}
 }
