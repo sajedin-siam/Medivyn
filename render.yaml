@@ -1,0 +1,90 @@
+envVarGroups:
+  - name: medivyn-identity-client
+    envVars:
+      - key: KEYCLOAK_BACKEND_SECRET
+        generateValue: true
+
+services:
+  - type: web
+    name: medivyn-api
+    runtime: docker
+    region: singapore
+    plan: 0.5c-512mb
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    autoDeployTrigger: checksPass
+    healthCheckPath: /api/health
+    disk:
+      name: medivyn-reports
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - fromGroup: medivyn-identity-client
+      - key: RENDER_DATABASE_URL
+        fromDatabase:
+          name: medivyn-app-db
+          property: connectionString
+      - key: DB_USERNAME
+        fromDatabase:
+          name: medivyn-app-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: medivyn-app-db
+          property: password
+      - key: KEYCLOAK_URL
+        fromService:
+          type: web
+          name: medivyn-auth
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: REPORTS_ENCRYPTION_KEY
+        generateValue: true
+      - key: DEMO_DATA
+        value: "false"
+
+  - type: web
+    name: medivyn-auth
+    runtime: docker
+    region: singapore
+    plan: 1c-2g
+    dockerContext: .
+    dockerfilePath: ./deploy/render/keycloak.Dockerfile
+    autoDeployTrigger: checksPass
+    healthCheckPath: /realms/mediconnect/.well-known/openid-configuration
+    envVars:
+      - fromGroup: medivyn-identity-client
+      - key: RENDER_DATABASE_URL
+        fromDatabase:
+          name: medivyn-auth-db
+          property: connectionString
+      - key: KC_DB_USERNAME
+        fromDatabase:
+          name: medivyn-auth-db
+          property: user
+      - key: KC_DB_PASSWORD
+        fromDatabase:
+          name: medivyn-auth-db
+          property: password
+      - key: KC_BOOTSTRAP_ADMIN_USERNAME
+        value: admin
+      - key: KC_BOOTSTRAP_ADMIN_PASSWORD
+        generateValue: true
+      - key: APP_URL
+        sync: false
+
+databases:
+  - name: medivyn-app-db
+    databaseName: mediconnect
+    postgresMajorVersion: "16"
+    region: singapore
+    plan: 0.1c-256mb
+    diskSizeGB: 1
+    ipAllowList: []
+
+  - name: medivyn-auth-db
+    databaseName: keycloak
+    postgresMajorVersion: "16"
+    region: singapore
+    plan: 0.1c-256mb
+    diskSizeGB: 1
+    ipAllowList: []
