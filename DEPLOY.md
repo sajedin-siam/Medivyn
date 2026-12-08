@@ -175,3 +175,5 @@ docker compose exec -T backend tar xzf - -C /data < "$backup/reports.tar.gz"
 Reports shared before the hospital access migration must be shared again. Historical name-only delivery markers do not grant access.
 
 The hospital-ownership migration leaves bills and blood requests without an unambiguous hospital out of admin views. Verify ownership before assigning those records. Patients retain access to their own records.
+
+If identity cleanup also fails during registration, the backend logs the incomplete Keycloak user ID or the staging username. Verify that the identity is incomplete and has no application account before removing it in Keycloak and asking the person to retry.

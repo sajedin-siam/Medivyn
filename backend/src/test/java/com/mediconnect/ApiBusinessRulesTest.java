@@ -380,6 +380,7 @@ class ApiBusinessRulesTest {
 		when(keycloak.createUser(eq("Mina Das"), eq("mina@demo.test"), any(), eq(Role.PATIENT))).thenReturn("kc-mina");
 		mvc.perform(json(post("/accounts/register"), "{\"name\":\"Mina Das\",\"email\":\"Mina@demo.test\",\"password\":\"secret123\",\"role\":\"PATIENT\"}"))
 			.andExpect(status().isOk()).andExpect(jsonPath("$.id", is("kc-mina"))).andExpect(jsonPath("$.pending", is(false)));
+		verify(keycloak).enableUser("kc-mina");
 		mvc.perform(get("/me").with(as("kc-mina", Role.PATIENT))).andExpect(jsonPath("$.email", is("mina@demo.test")));
 		mvc.perform(json(post("/accounts/register"), "{\"name\":\"Mina Das\",\"email\":\"mina@demo.test\",\"password\":\"short\",\"role\":\"PATIENT\"}"))
 			.andExpect(status().isBadRequest());
