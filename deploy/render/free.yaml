@@ -44,6 +44,8 @@ services:
         value: medivyn
       - key: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE
         value: '5'
+      - key: JAVA_TOOL_OPTIONS
+        value: -Xmx192m -XX:+UseSerialGC -XX:ActiveProcessorCount=2 -XX:TieredStopAtLevel=1
   - type: web
     name: medivyn-demo-auth
     runtime: docker
@@ -75,8 +77,12 @@ services:
         sync: false
       - key: KC_DB_POOL_MAX_SIZE
         value: '6'
+      - key: KC_CACHE
+        value: local
       - key: JAVA_OPTS_KC_HEAP
-        value: -Xms96m -Xmx256m
+        value: -Xms64m -Xmx192m
+      - key: JAVA_OPTS_APPEND
+        value: -XX:+UseSerialGC -XX:ActiveProcessorCount=2 -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=64m -XX:MaxDirectMemorySize=64m
 databases:
   - name: medivyn-demo-db
     databaseName: mediconnect
