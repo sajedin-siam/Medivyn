@@ -29,6 +29,9 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -245,6 +248,37 @@ class ApiBusinessRulesTest {
 		mvc.perform(json(post("/donor/alerts/da1/respond"), "{\"response\":\"ACCEPTED\"}").with(DONOR)).andExpect(status().isOk());
 		mvc.perform(json(post("/donor/alerts/da1/respond"), "{\"response\":\"ACCEPTED\"}").with(DONOR)).andExpect(status().isConflict());
 		mvc.perform(get("/blood-requests").with(ADMIN)).andExpect(jsonPath("$[?(@.id=='br1')].acceptedDonors", hasItem(2)));
+	}
+
+	@Test
+	void simultaneousAnswersCountOneDonor() throws Exception {
+		var threads = Executors.newFixedThreadPool(2);
+		try {
+			Callable<Integer> answer = () -> mvc.perform(json(post("/donor/alerts/da1/respond"),
+				"{\"response\":\"ACCEPTED\"}").with(DONOR)).andReturn().getResponse().getStatus();
+			var results = threads.invokeAll(List.of(answer, answer), 5, TimeUnit.SECONDS);
+			var statuses = List.of(results.get(0).get(), results.get(1).get()).stream().sorted().toList();
+			org.junit.jupiter.api.Assertions.assertEquals(List.of(200, 409), statuses);
+			mvc.perform(get("/blood-requests").with(ADMIN))
+				.andExpect(jsonPath("$[?(@.id=='br1')].acceptedDonors", hasItem(2)));
+		} finally {
+			threads.shutdownNow();
+		}
+	}
+
+	@Test
+	void anOlderAlertCannotBeAcceptedWhileTheDonorIsRecovering() throws Exception {
+		mvc.perform(json(post("/blood-requests"),
+			"{\"bloodGroup\":\"A+\",\"units\":1,\"hospital\":\"Lakeview Hospital\",\"area\":\"Gulshan\",\"urgent\":false}").with(PATIENT))
+			.andExpect(status().isOk());
+		String alerts = mvc.perform(get("/donor/alerts").with(DONOR)).andExpect(status().isOk())
+			.andReturn().getResponse().getContentAsString();
+		String secondAlert = JsonPath.read(alerts, "$[0].id");
+		mvc.perform(json(post("/donor/alerts/da1/respond"), "{\"response\":\"ACCEPTED\"}").with(DONOR)).andExpect(status().isOk());
+		mvc.perform(json(post("/admin/blood-requests/br1/confirm-donation"),
+			"{\"responseId\":\"da1\",\"units\":1}").with(ADMIN)).andExpect(status().isOk());
+		mvc.perform(json(post("/donor/alerts/{id}/respond", secondAlert),
+			"{\"response\":\"ACCEPTED\"}").with(DONOR)).andExpect(status().isConflict());
 	}
 
 	@Test

@@ -311,6 +311,7 @@ const routes: [string, string, Handler][] = [
     if (a.response !== 'PENDING') fail(409, 'You have already answered this request')
     const req = db.bloodRequests.find((r) => r.id === a.requestId)
     if (req && req.status !== 'OPEN') fail(409, 'This request is no longer open')
+    if (b.response === 'ACCEPTED' && !db.donorProfile.active) fail(409, 'You are currently unavailable to donate')
     a.response = b.response
     if (req && b.response === 'ACCEPTED') {
       req.acceptedDonors++

@@ -20,6 +20,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class BloodService {
@@ -60,11 +62,12 @@ public class BloodService {
 	private final NotificationService notifications;
 	private final AuditService audit;
 	private final int recoveryDays;
+	private final TransactionTemplate reminderTransaction;
 	private final int maxReminders;
 	private final long reminderIntervalSeconds;
 
 	BloodService(BloodRequestRepository requests, DonorResponseRepository responses, DonorRepository donors, HospitalRepository hospitals, MatchingStrategy matching, CurrentUser current,
-			NotificationService notifications, AuditService audit, @Value("${app.blood.recovery-period-days}") int recoveryDays,
+			NotificationService notifications, AuditService audit, PlatformTransactionManager transactionManager, @Value("${app.blood.recovery-period-days}") int recoveryDays,
 			@Value("${app.blood.reminder.max-count}") int maxReminders, @Value("${app.blood.reminder.window-minutes}") int windowMinutes) {
 		this.requests = requests;
 		this.responses = responses;
@@ -76,7 +79,8 @@ public class BloodService {
 		this.audit = audit;
 		this.recoveryDays = recoveryDays;
 		this.maxReminders = maxReminders;
-		this.reminderIntervalSeconds = windowMinutes * 60L / maxReminders;
+		this.reminderIntervalSeconds = windowMinutes * 60L / Math.max(1, maxReminders);
+		this.reminderTransaction = new TransactionTemplate(transactionManager);
 	}
 
 	@Transactional(readOnly = true)
@@ -119,7 +123,7 @@ public class BloodService {
 	@Transactional
 	public BloodRequestDto cancel(String id) {
 		User u = current.get();
-		BloodRequest r = requests.findById(id).orElseThrow(ApiException::notFound);
+		BloodRequest r = requests.lockById(id).orElseThrow(ApiException::notFound);
 		if (u instanceof HospitalAdmin admin) {
 			if (!admin.getHospitalId().equals(r.getHospitalId())) throw ApiException.notFound();
 		} else if (!r.getRequesterId().equals(u.getId())) throw ApiException.forbidden();
@@ -167,14 +171,14 @@ public class BloodService {
 
 	@Transactional
 	public DonorProfileDto setActive(boolean active) {
-		Donor d = donors.findById(current.as(Donor.class).getId()).orElseThrow();
+		Donor d = donors.lockById(current.id()).orElseThrow(ApiException::forbidden);
 		d.setActive(active, Instant.now());
 		return profileOf(d);
 	}
 
 	@Transactional
 	public DonorProfileDto setLocation(double latitude, double longitude) {
-		Donor d = donors.findById(current.as(Donor.class).getId()).orElseThrow();
+		Donor d = donors.lockById(current.id()).orElseThrow(ApiException::forbidden);
 		d.setLocation(latitude, longitude);
 		return profileOf(d);
 	}
@@ -191,30 +195,34 @@ public class BloodService {
 
 	@Transactional
 	public DonorAlertDto respond(String alertId, DonorResponse.Answer answer) {
-		Donor donor = current.as(Donor.class);
-		DonorResponse a = responses.findById(alertId).filter(x -> x.getDonorId().equals(donor.getId())).orElseThrow(ApiException::notFound);
-		var req = requests.lockById(a.getRequestId());
-		if (req.isPresent() && !req.get().isOpen()) throw ApiException.conflict("This request is no longer open");
-		a.answer(answer);
-		if (answer == DonorResponse.Answer.ACCEPTED) req.ifPresent(r -> {
-			r.donorAccepted();
-			notifications.notify(r.getRequesterId(), "A donor accepted your " + r.getBloodGroup().label() + " blood request. Reminders have stopped.");
-		});
-		return DonorAlertDto.of(a);
+		String donorId = current.id();
+		String requestId = responses.findRequestId(alertId, donorId).orElseThrow(ApiException::notFound);
+		BloodRequest request = requests.lockById(requestId).orElseThrow(ApiException::notFound);
+		if (!request.isOpen()) throw ApiException.conflict("This request is no longer open");
+		DonorResponse alert = responses.findById(alertId).orElseThrow(ApiException::notFound);
+		Donor donor = donors.lockById(donorId).orElseThrow(ApiException::forbidden);
+		if (answer == DonorResponse.Answer.ACCEPTED && !donor.canDonate(Instant.now()))
+			throw ApiException.conflict("You are currently unavailable to donate");
+		alert.answer(answer);
+		if (answer == DonorResponse.Answer.ACCEPTED) {
+			request.donorAccepted();
+			notifications.notify(request.getRequesterId(), "A donor accepted your " + request.getBloodGroup().label() + " blood request. Reminders have stopped.");
+		}
+		return DonorAlertDto.of(alert);
 	}
 
 	@Scheduled(fixedDelay = 60_000, initialDelay = 60_000)
-	@Transactional
 	public void sendReminders() {
-		sendDueReminders(Instant.now());
-	}
-
-	/** Re-alerts donors who have not answered, for open requests nobody has accepted yet. */
-	void sendDueReminders(Instant now) {
-		requests.findByStatus(BloodRequest.Status.OPEN).stream().filter(r -> r.reminderDue(now, maxReminders, reminderIntervalSeconds)).forEach(r -> {
-			String text = "Reminder: " + r.getBloodGroup().label() + " blood is still needed at " + r.getHospital() + ".";
-			responses.findByRequestIdAndResponse(r.getId(), DonorResponse.Answer.PENDING).forEach(a -> notifications.notify(a.getDonorId(), text));
-			r.reminderSent(now);
-		});
+		Instant now = Instant.now();
+		requests.findDueReminderIds(now.minusSeconds(reminderIntervalSeconds), maxReminders)
+			.forEach(id -> reminderTransaction.executeWithoutResult(status -> {
+				var request = requests.lockById(id);
+				if (request.isEmpty() || !request.get().reminderDue(now, maxReminders, reminderIntervalSeconds)) return;
+				var r = request.get();
+				String text = "Reminder: " + r.getBloodGroup().label() + " blood is still needed at " + r.getHospital() + ".";
+				responses.findByRequestIdAndResponse(r.getId(), DonorResponse.Answer.PENDING)
+					.forEach(a -> notifications.notify(a.getDonorId(), text));
+				r.reminderSent(now);
+			}));
 	}
 }
