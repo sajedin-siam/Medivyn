@@ -102,6 +102,7 @@ export interface Referral {
   reason: string
   status: ReferralStatus
   responseNote?: string
+  clarifications?: { request?: string; reply: string }[]
   createdAt: string
 }
 

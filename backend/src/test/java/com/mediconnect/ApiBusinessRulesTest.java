@@ -221,6 +221,19 @@ class ApiBusinessRulesTest {
 	}
 
 	@Test
+	void aDoctorCanAnswerARequestForMoreInformationOnTheSameReferral() throws Exception {
+		users.save(new com.mediconnect.account.HospitalAdmin("a3", "Receiving Admin", "receiving@example.test", "h3"));
+		var receiving = as("a3", Role.HOSPITAL_ADMIN);
+		mvc.perform(json(post("/referrals/rf1/respond"),
+			"{\"status\":\"MORE_INFO_NEEDED\",\"note\":\"Please send a clearer history\"}").with(receiving)).andExpect(status().isOk());
+		mvc.perform(json(post("/referrals/rf1/follow-up"), "{\"note\":\"History reviewed with the patient\"}").with(DOCTOR))
+			.andExpect(status().isOk()).andExpect(jsonPath("$.status", is("PENDING")))
+			.andExpect(jsonPath("$.clarifications[0].reply", is("History reviewed with the patient")));
+		mvc.perform(json(post("/referrals/rf1/respond"), "{\"status\":\"ACCEPTED\"}").with(receiving))
+			.andExpect(status().isOk()).andExpect(jsonPath("$.status", is("ACCEPTED")));
+	}
+
+	@Test
 	void submittingTheClinicalRecordTwiceCompletesTheVisitOnlyOnce() throws Exception {
 		String record = "{\"diagnosis\":\"Follow-up required\",\"prescriptions\":[]}";
 		mvc.perform(json(post("/appointments/ap5/record"), record).with(DOCTOR)).andExpect(status().isOk());

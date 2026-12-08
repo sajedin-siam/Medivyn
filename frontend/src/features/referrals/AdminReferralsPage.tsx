@@ -12,6 +12,7 @@ import { Dialog } from '../../components/ui/dialog'
 import { Field, Textarea } from '../../components/ui/form'
 import { useAction } from '../../hooks/useAction'
 import { formatDate, humanize } from '../../lib/format'
+import { ReferralClarifications } from './ReferralClarifications'
 
 function RespondDialog({ target, onClose }: { target: { r: Referral; status: ReferralStatus } | null; onClose: () => void }) {
   const { t } = useTranslation()
@@ -60,6 +61,7 @@ export function AdminReferralsPage() {
                     <p className="font-medium">{r.patientName} <span className="font-normal text-neutral-500">{t('from {{doctor}}', { doctor: r.fromDoctor })}</span></p>
                     <p className="text-sm text-neutral-500"><Badge tone="accent">{r.service}</Badge> <span className="ml-1">{formatDate(r.createdAt)}</span></p>
                     <p className="mt-1 text-sm text-neutral-600">{r.reason}</p>
+                    <ReferralClarifications referral={r} />
                   </div>
                   {r.status === 'PENDING' ? (
                     <div className="flex flex-wrap gap-2">

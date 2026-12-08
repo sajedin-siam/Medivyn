@@ -225,6 +225,19 @@ const routes: [string, string, Handler][] = [
     audit(`Referral ${b.status.toLowerCase()}`, ref.patientName)
     return ref
   }],
+  ['POST', '/referrals/:id/follow-up', (p, b: { note: string }) => {
+    const doc = requireRole('DOCTOR')
+    const ref = db.referrals.find((r) => r.id === p.id && r.fromDoctorId === doc.id) ?? fail(404, 'Not found')
+    if (ref.status !== 'MORE_INFO_NEEDED') fail(409, 'This referral is not waiting for information')
+    const note = b?.note?.trim()
+    if (!note || note.length > 1000) fail(400, 'Enter the requested information')
+    const clarifications = (ref.clarifications ??= [])
+    clarifications.push({ request: ref.responseNote, reply: note })
+    ref.responseNote = undefined
+    ref.status = 'PENDING'
+    if (ref.hospitalId === ADMIN_HOSPITAL) notify('a1', `${doc.name} provided more information for a referral.`)
+    return ref
+  }],
   ['GET', '/referrals/:id/alternatives', (p) => {
     requireRole('DOCTOR')
     const ref = db.referrals.find((r) => r.id === p.id) ?? fail(404, 'Not found')

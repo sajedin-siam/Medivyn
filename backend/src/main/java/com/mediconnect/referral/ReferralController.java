@@ -6,6 +6,8 @@ import com.mediconnect.referral.ReferralService.HospitalSettings;
 import com.mediconnect.referral.ReferralService.NewReferral;
 import com.mediconnect.referral.ReferralService.ReferralDto;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -46,6 +48,15 @@ class ReferralController {
 	@PreAuthorize("hasRole('HOSPITAL_ADMIN')")
 	ReferralDto respond(@PathVariable String id, @Valid @RequestBody Answer body) {
 		return service.respond(id, body);
+	}
+
+	record FollowUp(@NotBlank @Size(max = 1000) String note) {
+	}
+
+	@PostMapping("/referrals/{id}/follow-up")
+	@PreAuthorize("hasRole('DOCTOR')")
+	ReferralDto followUp(@PathVariable String id, @Valid @RequestBody FollowUp body) {
+		return service.followUp(id, body.note());
 	}
 
 	@GetMapping("/referrals/{id}/alternatives")

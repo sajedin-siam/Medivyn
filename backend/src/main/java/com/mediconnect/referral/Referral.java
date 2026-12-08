@@ -3,10 +3,17 @@ package com.mediconnect.referral;
 import com.mediconnect.common.ApiException;
 import com.mediconnect.common.BaseEntity;
 import jakarta.persistence.Column;
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Embeddable;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 public class Referral extends BaseEntity {
@@ -30,6 +37,16 @@ public class Referral extends BaseEntity {
 	private String responseNote;
 	private Instant createdAt;
 
+	@Embeddable
+	public record Clarification(@Column(name = "request_note", length = 1000) String request,
+			@Column(name = "reply_note", length = 1000, nullable = false) String reply) {
+	}
+
+	@ElementCollection
+	@CollectionTable(name = "referral_clarification", joinColumns = @JoinColumn(name = "referral_id"))
+	@OrderColumn(name = "position")
+	private List<Clarification> clarifications = new ArrayList<>();
+
 	protected Referral() {
 	}
 
@@ -52,6 +69,17 @@ public class Referral extends BaseEntity {
 		if (answer == null || answer == Status.PENDING) throw ApiException.badRequest("Invalid status");
 		status = answer;
 		responseNote = note;
+	}
+
+	void provideInformation(String note) {
+		if (status != Status.MORE_INFO_NEEDED) throw ApiException.conflict("This referral is not waiting for information");
+		clarifications.add(new Clarification(responseNote, note));
+		responseNote = null;
+		status = Status.PENDING;
+	}
+
+	List<Clarification> getClarifications() {
+		return List.copyOf(clarifications);
 	}
 
 	public String getPatientId() {

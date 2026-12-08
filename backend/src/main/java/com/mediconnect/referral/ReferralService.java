@@ -30,10 +30,10 @@ public class ReferralService {
 	}
 
 	public record ReferralDto(String id, String patientId, String patientName, String fromDoctorId, String fromDoctor, String hospitalId, String hospitalName,
-			String service, String reason, Referral.Status status, String responseNote, Instant createdAt) {
+			String service, String reason, Referral.Status status, String responseNote, List<Referral.Clarification> clarifications, Instant createdAt) {
 		static ReferralDto of(Referral r) {
 			return new ReferralDto(r.getId(), r.getPatientId(), r.getPatientName(), r.getFromDoctorId(), r.getFromDoctor(), r.getHospitalId(), r.getHospitalName(),
-				r.getService(), r.getReason(), r.getStatus(), r.getResponseNote(), r.getCreatedAt());
+				r.getService(), r.getReason(), r.getStatus(), r.getResponseNote(), r.getClarifications(), r.getCreatedAt());
 		}
 	}
 
@@ -103,7 +103,7 @@ public class ReferralService {
 	@Transactional
 	public ReferralDto respond(String id, Answer a) {
 		HospitalAdmin admin = current.as(HospitalAdmin.class);
-		Referral ref = referrals.findById(id).orElseThrow(ApiException::notFound);
+		Referral ref = referrals.lockById(id).orElseThrow(ApiException::notFound);
 		if (!ref.getHospitalId().equals(admin.getHospitalId())) throw ApiException.forbidden("This referral was sent to another hospital");
 		String note = a.note() == null || a.note().isBlank() ? null : a.note().trim();
 		ref.respond(a.status(), note);
@@ -111,6 +111,18 @@ public class ReferralService {
 		notifications.notify(ref.getFromDoctorId(), ref.getHospitalName() + " responded to the referral for " + ref.getPatientName() + ": "
 			+ a.status().name().replace('_', ' ').toLowerCase() + ".");
 		audit.record(admin.getName(), "Referral " + a.status().name().toLowerCase(), ref.getPatientName());
+		return ReferralDto.of(ref);
+	}
+
+	@Transactional
+	public ReferralDto followUp(String id, String note) {
+		Doctor doctor = current.as(Doctor.class);
+		Referral ref = referrals.lockById(id).filter(r -> doctor.getId().equals(r.getFromDoctorId()))
+			.orElseThrow(ApiException::notFound);
+		ref.provideInformation(note.trim());
+		users.findAdmins().stream().filter(a -> ref.getHospitalId().equals(a.getHospitalId()))
+			.forEach(a -> notifications.notify(a.getId(), doctor.getName() + " provided more information for a referral."));
+		audit.record(doctor.getName(), "Updated referral", ref.getPatientName());
 		return ReferralDto.of(ref);
 	}
 
