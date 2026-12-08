@@ -37,7 +37,10 @@ export function ChatPage() {
 
   return (
     <>
-      <PageHeader title="Wellbeing chat" description="A supportive assistant for everyday worries and general health tips." />
+      <PageHeader title="Wellbeing chat" description="A supportive assistant for everyday worries and general health tips."
+        action={<a href="tel:999" className="inline-flex min-h-11 items-center rounded-lg border border-red-200 px-3 text-sm font-medium text-red-800">
+          {t('common.emergencyTitle')} {t('common.emergencyText')}
+        </a>} />
       <Card className="flex h-[calc(100vh-15rem)] min-h-[28rem] flex-col">
         <div className="flex-1 space-y-4 overflow-y-auto p-5" aria-live="polite">
           {messages.map((m, i) => (

@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/admin")
-@PreAuthorize("hasRole('HOSPITAL_ADMIN')")
+@PreAuthorize("hasRole('HOSPITAL_ADMIN') and @currentUser.isHospitalAdmin()")
 class AdminController {
 
 	record NewDepartment(@NotBlank(message = "Enter a name") @Size(max = 100, message = "Keep the name under 100 characters") String name) {

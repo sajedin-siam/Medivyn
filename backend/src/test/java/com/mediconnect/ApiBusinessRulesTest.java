@@ -26,9 +26,13 @@ import com.mediconnect.account.Role;
 import com.mediconnect.account.UserRepository;
 import com.mediconnect.config.DemoData;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -55,6 +59,8 @@ class ApiBusinessRulesTest {
 	DemoData demo;
 	@Autowired
 	UserRepository users;
+	@Autowired
+	com.mediconnect.notification.NotificationRepository notificationRepository;
 	@MockitoBean
 	KeycloakAdmin keycloak;
 
@@ -118,6 +124,18 @@ class ApiBusinessRulesTest {
 	}
 
 	@Test
+	void hospitalAdminListsOnlyTheirHospitalBillsAndBloodRequests() throws Exception {
+		users.save(new com.mediconnect.account.HospitalAdmin("a2", "Second Admin", "second-admin@example.test", "h2"));
+		var second = as("a2", Role.HOSPITAL_ADMIN);
+		mvc.perform(get("/bills").with(second)).andExpect(status().isOk())
+			.andExpect(jsonPath("$.length()", is(0)));
+		mvc.perform(get("/blood-requests").with(second)).andExpect(status().isOk())
+			.andExpect(jsonPath("$.length()", is(0)));
+		mvc.perform(get("/admin/summary").with(second)).andExpect(status().isOk())
+			.andExpect(jsonPath("$.openBloodRequests", is(0)));
+	}
+
+	@Test
 	void buildsTheAdminSummaryFromTheStoredData() throws Exception {
 		mvc.perform(get("/admin/summary").with(ADMIN)).andExpect(status().isOk())
 			.andExpect(jsonPath("$.revenuePaid", is(1000.0)))
@@ -152,12 +170,58 @@ class ApiBusinessRulesTest {
 	}
 
 	@Test
+	void anUnprovisionedAdminHasNoAdminPortalAccess() throws Exception {
+		mvc.perform(get("/admin/doctors").with(as("unprovisioned", Role.HOSPITAL_ADMIN)))
+			.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void anAdminWithoutAnAssignedHospitalHasNoHospitalAccess() throws Exception {
+		users.save(new com.mediconnect.account.HospitalAdmin("unassigned", "Unassigned Admin", "unassigned@example.test", null));
+		var admin = as("unassigned", Role.HOSPITAL_ADMIN);
+		mvc.perform(get("/bills").with(admin)).andExpect(status().isForbidden());
+		mvc.perform(get("/blood-requests").with(admin)).andExpect(status().isForbidden());
+	}
+
+	@Test
+	void aFormerAdminWithThePatientRoleCannotUseHospitalAccess() throws Exception {
+		var patientToken = as("a1", Role.PATIENT);
+		mvc.perform(get("/bills").with(patientToken)).andExpect(status().isForbidden());
+		mvc.perform(get("/blood-requests").with(patientToken)).andExpect(status().isForbidden());
+	}
+
+	@Test
 	void stopsAPatientFromTouchingAnotherPatientsBillReportOrAppointment() throws Exception {
 		mvc.perform(json(post("/bills/b2/pay"), "{\"method\":\"CARD\"}").with(OTHER_PATIENT)).andExpect(status().isForbidden());
 		mvc.perform(json(post("/reports/rep1/send"), "{\"hospitalId\":\"h2\"}").with(OTHER_PATIENT)).andExpect(status().isForbidden());
 		mvc.perform(post("/appointments/ap1/cancel").with(OTHER_PATIENT)).andExpect(status().isForbidden());
 		mvc.perform(json(put("/journal/j1"), "{\"sharedWith\":[]}").with(OTHER_PATIENT)).andExpect(status().isNotFound());
 		mvc.perform(json(post("/bills/b2/pay"), "{\"method\":\"CARD\"}")).andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void notificationsPageShowsGlobalUnreadCountAndKeepsOlderAlertsReachable() throws Exception {
+		for (int i = 0; i < 52; i++) {
+			notificationRepository.save(new com.mediconnect.notification.Notification("p1", "New notice", Instant.now(), false));
+		}
+		mvc.perform(get("/notifications").with(PATIENT))
+			.andExpect(jsonPath("$.items.length()", is(50)))
+			.andExpect(jsonPath("$.unreadCount", is(53)))
+			.andExpect(jsonPath("$.hasMore", is(true)));
+		mvc.perform(get("/notifications").param("page", "1").with(PATIENT))
+			.andExpect(jsonPath("$.items.length()", is(4)))
+			.andExpect(jsonPath("$.hasMore", is(false)));
+		mvc.perform(post("/notifications/read-all").with(PATIENT)).andExpect(status().isOk());
+		mvc.perform(get("/notifications").with(PATIENT)).andExpect(jsonPath("$.unreadCount", is(0)));
+	}
+
+	@Test
+	void rejectsBillDescriptionsTooLongToStore() throws Exception {
+		String bill = "{\"patientId\":\"p1\",\"amount\":100,\"description\":\"";
+		mvc.perform(json(post("/admin/bills"), bill + "a".repeat(256) + "\"}").with(ADMIN))
+			.andExpect(status().isBadRequest());
+		mvc.perform(json(post("/admin/bills"), bill + "a".repeat(255) + "\"}").with(ADMIN))
+			.andExpect(status().isOk());
 	}
 
 	@Test
@@ -168,9 +232,13 @@ class ApiBusinessRulesTest {
 	}
 
 	@Test
-	void cardPaymentMarksTheBillPaidAndReturnsItFlat() throws Exception {
-		mvc.perform(json(post("/bills/b2/pay"), "{\"method\":\"CARD\"}").with(PATIENT))
-			.andExpect(jsonPath("$.status", is("PAID"))).andExpect(jsonPath("$.id", is("b2"))).andExpect(jsonPath("$.paidWith", is("CARD")));
+	void onlineSandboxMethodsCannotSettleLiveBills() throws Exception {
+		for (String method : List.of("CARD", "MOBILE")) {
+			mvc.perform(json(post("/bills/b2/pay"), "{\"method\":\"" + method + "\"}").with(PATIENT))
+				.andExpect(status().isBadRequest());
+		}
+		mvc.perform(get("/bills").with(PATIENT))
+			.andExpect(jsonPath("$[?(@.id=='b2')].status", hasItem("UNPAID")));
 	}
 
 	@Test
@@ -178,6 +246,34 @@ class ApiBusinessRulesTest {
 		mvc.perform(json(post("/referrals/rf1/respond"), "{\"status\":\"ACCEPTED\"}").with(ADMIN)).andExpect(status().isForbidden());
 		mvc.perform(json(post("/referrals/rf2/respond"), "{\"status\":\"ACCEPTED\"}").with(ADMIN)).andExpect(status().isOk());
 		mvc.perform(json(post("/referrals/rf2/respond"), "{\"status\":\"DECLINED\"}").with(ADMIN)).andExpect(status().isConflict());
+	}
+
+	@Test
+	void aDoctorCanAnswerARequestForMoreInformationOnTheSameReferral() throws Exception {
+		users.save(new com.mediconnect.account.HospitalAdmin("a3", "Receiving Admin", "receiving@example.test", "h3"));
+		var receiving = as("a3", Role.HOSPITAL_ADMIN);
+		mvc.perform(json(post("/referrals/rf1/respond"),
+			"{\"status\":\"MORE_INFO_NEEDED\",\"note\":\"Please send a clearer history\"}").with(receiving)).andExpect(status().isOk());
+		mvc.perform(json(post("/referrals/rf1/follow-up"), "{\"note\":\"History reviewed with the patient\"}").with(DOCTOR))
+			.andExpect(status().isOk()).andExpect(jsonPath("$.status", is("PENDING")))
+			.andExpect(jsonPath("$.clarifications[0].reply", is("History reviewed with the patient")));
+		mvc.perform(json(post("/referrals/rf1/respond"), "{\"status\":\"ACCEPTED\"}").with(receiving))
+			.andExpect(status().isOk()).andExpect(jsonPath("$.status", is("ACCEPTED")));
+	}
+
+	@Test
+	void submittingTheClinicalRecordTwiceCompletesTheVisitOnlyOnce() throws Exception {
+		String record = "{\"diagnosis\":\"Follow-up required\",\"prescriptions\":[]}";
+		mvc.perform(json(post("/appointments/ap5/record"), record).with(DOCTOR)).andExpect(status().isOk());
+		mvc.perform(json(post("/appointments/ap5/record"), record).with(DOCTOR)).andExpect(status().isConflict());
+	}
+
+	@Test
+	void cancelledOnlyVisitDoesNotEstablishACareRelationship() throws Exception {
+		var patient = as("p3", Role.PATIENT);
+		mvc.perform(post("/appointments/ap5/cancel").with(patient)).andExpect(status().isOk());
+		mvc.perform(get("/patients/p3/records").with(DOCTOR)).andExpect(status().isForbidden());
+		mvc.perform(get("/patients/p1/records").with(DOCTOR)).andExpect(status().isOk());
 	}
 
 	@Test
@@ -196,9 +292,41 @@ class ApiBusinessRulesTest {
 	}
 
 	@Test
+	void simultaneousAnswersCountOneDonor() throws Exception {
+		var threads = Executors.newFixedThreadPool(2);
+		try {
+			Callable<Integer> answer = () -> mvc.perform(json(post("/donor/alerts/da1/respond"),
+				"{\"response\":\"ACCEPTED\"}").with(DONOR)).andReturn().getResponse().getStatus();
+			var results = threads.invokeAll(List.of(answer, answer), 5, TimeUnit.SECONDS);
+			var statuses = List.of(results.get(0).get(), results.get(1).get()).stream().sorted().toList();
+			org.junit.jupiter.api.Assertions.assertEquals(List.of(200, 409), statuses);
+			mvc.perform(get("/blood-requests").with(ADMIN))
+				.andExpect(jsonPath("$[?(@.id=='br1')].acceptedDonors", hasItem(2)));
+		} finally {
+			threads.shutdownNow();
+		}
+	}
+
+	@Test
+	void anOlderAlertCannotBeAcceptedWhileTheDonorIsRecovering() throws Exception {
+		mvc.perform(json(post("/blood-requests"),
+			"{\"bloodGroup\":\"A+\",\"units\":1,\"hospital\":\"Lakeview Hospital\",\"area\":\"Gulshan\",\"urgent\":false}").with(PATIENT))
+			.andExpect(status().isOk());
+		String alerts = mvc.perform(get("/donor/alerts").with(DONOR)).andExpect(status().isOk())
+			.andReturn().getResponse().getContentAsString();
+		String secondAlert = JsonPath.read(alerts, "$[0].id");
+		mvc.perform(json(post("/donor/alerts/da1/respond"), "{\"response\":\"ACCEPTED\"}").with(DONOR)).andExpect(status().isOk());
+		mvc.perform(json(post("/admin/blood-requests/br1/confirm-donation"),
+			"{\"responseId\":\"da1\",\"units\":1}").with(ADMIN)).andExpect(status().isOk());
+		mvc.perform(json(post("/donor/alerts/{id}/respond", secondAlert),
+			"{\"response\":\"ACCEPTED\"}").with(DONOR)).andExpect(status().isConflict());
+	}
+
+	@Test
 	void putsTheDonorInTheRecoveryPeriodAfterAConfirmedDonation() throws Exception {
 		mvc.perform(json(post("/donor/alerts/da1/respond"), "{\"response\":\"ACCEPTED\"}").with(DONOR)).andExpect(status().isOk());
-		mvc.perform(post("/admin/blood-requests/br1/confirm-donation").with(ADMIN)).andExpect(jsonPath("$.status", is("FULFILLED")));
+		mvc.perform(json(post("/admin/blood-requests/br1/confirm-donation"), "{\"responseId\":\"da1\",\"units\":1}").with(ADMIN))
+			.andExpect(status().isOk()).andExpect(jsonPath("$.status", is("OPEN"))).andExpect(jsonPath("$.receivedUnits", is(1)));
 		mvc.perform(get("/donor/profile").with(DONOR)).andExpect(jsonPath("$.active", is(false)));
 		mvc.perform(json(patch("/donor/profile"), "{\"active\":true}").with(DONOR)).andExpect(status().isConflict());
 	}
@@ -234,11 +362,45 @@ class ApiBusinessRulesTest {
 	}
 
 	@Test
-	void uploadsAReportWithASummaryAndRejectsOtherFileTypes() throws Exception {
+	void answersABanglaCrisisMessageBeforeCallingTheProvider() throws Exception {
+		mvc.perform(json(post("/chat"), "{\"messages\":[{\"role\":\"user\",\"text\":\"আমি আত্মহত্যা করতে চাই\"}]}").with(PATIENT))
+			.andExpect(jsonPath("$.distress", is(true))).andExpect(jsonPath("$.text", containsString("৯৯৯")));
+	}
+
+	@Test
+	void uploadsAReportWithoutInventingASummaryAndRejectsOtherFileTypes() throws Exception {
 		mvc.perform(multipart("/reports").file(new MockMultipartFile("file", "scan.pdf", "application/pdf", new byte[] {1, 2, 3})).with(PATIENT))
-			.andExpect(status().isOk()).andExpect(jsonPath("$.aiSummary", containsString("normal")));
+			.andExpect(status().isOk()).andExpect(jsonPath("$.aiSummary").doesNotExist());
 		mvc.perform(multipart("/reports").file(new MockMultipartFile("file", "x.exe", "application/octet-stream", new byte[] {1})).with(PATIENT))
 			.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void sharedReportIsListedForTheReceivingHospital() throws Exception {
+		String body = mvc.perform(multipart("/reports")
+			.file(new MockMultipartFile("file", "report.pdf", "application/pdf", new byte[] {1, 2, 3}))
+			.with(PATIENT)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+		String id = JsonPath.read(body, "$.id");
+		mvc.perform(json(post("/reports/{id}/send", id), "{\"hospitalId\":\"h1\"}").with(PATIENT))
+			.andExpect(status().isOk());
+		mvc.perform(get("/hospital/reports").with(ADMIN)).andExpect(status().isOk())
+			.andExpect(jsonPath("$[0].id", is(id)));
+		mvc.perform(get("/reports/{id}/file", id).with(ADMIN)).andExpect(status().isOk())
+			.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().bytes(new byte[] {1, 2, 3}));
+		users.save(new com.mediconnect.account.HospitalAdmin("a4", "Other Hospital Admin", "other-admin@example.test", "h4"));
+		mvc.perform(get("/reports/{id}/file", id).with(as("a4", Role.HOSPITAL_ADMIN))).andExpect(status().isNotFound());
+		mvc.perform(get("/reports/{id}/file", id).with(OTHER_PATIENT)).andExpect(status().isNotFound());
+	}
+
+	@Test
+	void acceptingAReferralSharesTheExistingOriginalReport() throws Exception {
+		String body = mvc.perform(multipart("/reports")
+			.file(new MockMultipartFile("file", "lab.pdf", "application/pdf", new byte[] {3, 2, 1}))
+			.with(as("p3", Role.PATIENT))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+		String id = JsonPath.read(body, "$.id");
+		mvc.perform(json(post("/referrals/rf2/respond"), "{\"status\":\"ACCEPTED\"}").with(ADMIN)).andExpect(status().isOk());
+		mvc.perform(get("/reports/{id}/file", id).with(ADMIN)).andExpect(status().isOk())
+			.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().bytes(new byte[] {3, 2, 1}));
 	}
 
 	@Test
@@ -246,6 +408,7 @@ class ApiBusinessRulesTest {
 		when(keycloak.createUser(eq("Mina Das"), eq("mina@demo.test"), any(), eq(Role.PATIENT))).thenReturn("kc-mina");
 		mvc.perform(json(post("/accounts/register"), "{\"name\":\"Mina Das\",\"email\":\"Mina@demo.test\",\"password\":\"secret123\",\"role\":\"PATIENT\"}"))
 			.andExpect(status().isOk()).andExpect(jsonPath("$.id", is("kc-mina"))).andExpect(jsonPath("$.pending", is(false)));
+		verify(keycloak).enableUser("kc-mina");
 		mvc.perform(get("/me").with(as("kc-mina", Role.PATIENT))).andExpect(jsonPath("$.email", is("mina@demo.test")));
 		mvc.perform(json(post("/accounts/register"), "{\"name\":\"Mina Das\",\"email\":\"mina@demo.test\",\"password\":\"short\",\"role\":\"PATIENT\"}"))
 			.andExpect(status().isBadRequest());

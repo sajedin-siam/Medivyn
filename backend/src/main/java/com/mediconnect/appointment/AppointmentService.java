@@ -99,7 +99,7 @@ public class AppointmentService {
 	@Transactional
 	public AppointmentDto cancel(String id) {
 		Patient patient = current.as(Patient.class);
-		Appointment a = appointments.findById(id).orElseThrow(ApiException::notFound);
+		Appointment a = appointments.lockById(id).orElseThrow(ApiException::notFound);
 		if (!a.getPatientId().equals(patient.getId())) throw ApiException.forbidden();
 		a.cancel();
 		notifications.notify(a.getDoctorId(), patient.getName() + " cancelled their appointment.");

@@ -64,14 +64,14 @@ public class ClinicalService {
 	@Transactional(readOnly = true)
 	public List<RecordDto> patientHistory(String patientId) {
 		Doctor doc = current.as(Doctor.class);
-		if (!appointments.existsByDoctorIdAndPatientId(doc.getId(), patientId)) throw ApiException.forbidden("Not your patient");
+		if (!appointments.hasCareRelationship(doc.getId(), patientId)) throw ApiException.forbidden("Not your patient");
 		return records.findByPatientIdOrderByDateDesc(patientId).stream().map(RecordDto::of).toList();
 	}
 
 	@Transactional
 	public RecordDto record(String appointmentId, RecordRequest r) {
 		Doctor doc = current.as(Doctor.class);
-		var appt = appointments.findById(appointmentId).filter(a -> a.getDoctorId().equals(doc.getId())).orElseThrow(ApiException::notFound);
+		var appt = appointments.lockById(appointmentId).filter(a -> a.getDoctorId().equals(doc.getId())).orElseThrow(ApiException::notFound);
 		appt.complete();
 		var prescriptions = r.prescriptions().stream().map(p -> new Prescription(p.medicine().trim(), p.dosage().trim(), p.duration().trim())).toList();
 		var rec = records.save(new MedicalRecord(appt.getPatientId(), appt.getPatientName(), doc.getId(), doc.getName(), Instant.now(),

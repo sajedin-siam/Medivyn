@@ -1,45 +1,7 @@
 /*
-  ui.js - the taste-skill UI fragment kit. One ES module, no dependencies.
-
-  A fragment is a folder next to this file: <name>/fragment.html, fragment.css, meta.json and,
-  when it moves, fragment.js (export default function (root, opts) -> { destroy() }).
-
-  Load into a placeholder (the HTML, both stylesheets and the script are fetched once):
-    <div data-ui-load="calendar"></div>
-    import ui from './assets/ui/ui.js'; ui.loadAll(document);
-  Stylesheets: ui.js links base.css and each fragment's CSS from script, so with scripts off (or before it
-  runs) a fragment would be unstyled and leave an empty ground. A page therefore links assets/ui/base.css and
-  assets/ui/<name>/fragment.css for every fragment it uses in its own <head> (starter.html does); link() here
-  skips a stylesheet that is already present, so nothing loads twice.
-  Or paste fragment.html into the page, edit its text to the client's content, then
-  ui.startAll(document): it links base.css and the fragment's CSS and reads data-ui-opts on the root.
-
-  The fragment takes its colours from the custom properties around it:
-    --fx-bg --fx-surface --fx-ink --fx-muted --fx-accent --fx-accent-ink, and --ui-font --ui-mono --ui-radius.
-
-  Motion: one rule, the same as system.js. Put data-ui-loop on the group's one loop (the fragment,
-  its placeholder or an element around it); every other fragment holds its finished picture.
-  - With system.js the page needs nothing else: it marks every other fragment data-ui-still before
-    it loads (and on a phone, under 640px, on kind other and on a place, every fragment).
-  - Without system.js (cards.html), ui.loadAll / ui.startAll do the same as soon as the page holds
-    any data-ui-loop. A page with none (the kit's index.html) lets every fragment loop.
-  - data-ui-still on the placeholder (or any ancestor) holds a fragment by hand, from the moment its
-    own load resolves. voice is held like the rest (its orb holds one frame).
-  - data-ui-cycles="2" plays that many cycles when first seen, then rests on the finished picture.
-  - One cycle is 2.5 to 4 s and repeats while on screen, 0.6 s after the fragment first shows. The
-    pointer entering its card restarts it from the top; a held fragment plays while the pointer is on
-    its card. ui.restart(el) restarts every fragment in el (a tab shown again).
-  - A loop runs while on screen and gets a pause button (a solid 32px disc) when it starts to move:
-    in a .card beside the card's title (never over the panel, which a cropped fragment fills to its
-    corners); in [data-ui-pause-host], or a .panel/.frame outside a card, 12px in from its bottom-right
-    corner; with no panel, under the fragment. Not where the place already holds a .loop-pause. Under prefers-reduced-motion nothing
-    moves and no button is shown.
-  - A fragment's script never writes words of its own over the page's: every state it shows comes
-    from the markup (data-* beside the text it changes) or from opts.
-  Grounds: ui.grounds(document, fx) mounts the [data-fx] grounds of a page of cards. A still ground is
-  drawn once at the screen's sharpness (up to 2 device pixels) and kept as a plain picture, its WebGL
-  context freed; a ground a fragment drives stays live (at 1 device pixel) only near the screen. So
-  the page needs one or two contexts. See grounds() below.
+  Starts the landing page widgets embedded in index.html. The widget name comes
+  from data-ui and selects its fragment.js and fragment.css. Markup holds the
+  widget's text and options, so it remains readable before scripts run.
 */
 const BASE = new URL('./', import.meta.url);
 const reducedQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -61,56 +23,13 @@ function link(href) {
   }
   return css.get(href);
 }
-const cache = new Map();
-const fetchText = url => {
-  if (!cache.has(url)) cache.set(url, fetch(url).then(r => { if (!r.ok) throw new Error(`ui: ${r.status} ${url}`); return r.text(); }));
-  return cache.get(url);
-};
-
-let uid = 0;
-// SVG ids (gradients, masks) must be unique per copy of a fragment
-function uniqueIds(root) {
-  const n = ++uid;
-  for (const el of root.querySelectorAll('[id]')) {
-    const old = el.id, id = `${old}-u${n}`;
-    el.id = id;
-    for (const ref of root.querySelectorAll('*')) {
-      for (const a of ['fill', 'stroke', 'mask', 'clip-path', 'filter', 'href', 'xlink:href']) {
-        const v = ref.getAttribute(a);
-        if (!v || !v.includes('#' + old)) continue;
-        const nv = v.split(`url(#${old})`).join(`url(#${id})`);
-        ref.setAttribute(a, nv === '#' + old ? '#' + id : nv);
-      }
-    }
-  }
-}
-
 const mods = new Map();
 function script(name) {
   if (!mods.has(name)) mods.set(name, import(new URL(`${name}/fragment.js`, BASE).href).then(m => m.default));
   return mods.get(name);
 }
 
-/** fill el with the fragment `name` and start it; returns its controller (or null) */
-export async function load(el, name, opts = {}) {
-  if (!/^[a-z0-9-]+$/.test(name)) throw new Error(`ui: bad fragment name "${name}"`);
-  const base = new URL(`${name}/`, BASE);
-  const [meta, html] = await Promise.all([
-    fetchText(new URL('meta.json', base).href).then(JSON.parse),
-    fetchText(new URL('fragment.html', base).href),
-    link(new URL('base.css', BASE).href),
-    link(new URL('fragment.css', base).href),
-  ]);
-  // the kit's sample marks live in assets/ui/icons: a fragment pasted into the project's index.html asks for assets/ui/icons/ (from the project root),
-  // and one loaded here is pointed at the kit's own folder, whatever page loads it
-  el.innerHTML = html.replace(/src="(?:assets\/ui\/)?icons\//g, `src="${new URL('icons/', BASE).href}`);
-  const root = el.querySelector('[data-ui]') || el.firstElementChild;
-  uniqueIds(root);
-  return meta.js ? start(root, opts) : null;
-}
-
-/** start a fragment already in the page (its markup pasted from fragment.html and edited to the
-    client's content); links its stylesheets, reads data-ui-opts='{...}' on the root for its options */
+/** Start a widget already in the page. */
 export async function start(root, opts) {
   if (root.__ui) return root.__ui;
   const name = root.dataset.ui;
@@ -121,39 +40,6 @@ export async function start(root, opts) {
   if (!init) return null;
   root.__ui = init(root, opts) || { destroy() {} };
   return root.__ui;
-}
-
-/*
-  The motion plan, as system.js deals it: once the page marks a loop (data-ui-loop), every fragment
-  that is not that loop or inside one is held still; on a phone (under 640px), on kind other
-  (<meta name="site-kind" content="other">) and on a place nothing runs by itself, voice included.
-  A page with no data-ui-loop anywhere leaves every fragment to loop (a gallery of the kit).
-*/
-const LOOPS = '[data-ui-loop], [data-ui-cycles]';
-export function plan(root = document) {
-  const doc = root.ownerDocument || root;
-  if (!doc.querySelector || !doc.querySelector('[data-ui-loop]')) return;
-  const kind = doc.querySelector('meta[name="site-kind"]');
-  const other = (doc.documentElement && doc.documentElement.dataset.type === 'place') || (!!kind && kind.content.trim().toLowerCase() === 'other');
-  const phone = other || (typeof matchMedia === 'function' && matchMedia('(max-width: 639px)').matches);
-  for (const el of root.querySelectorAll('[data-ui-load], [data-ui]')) {
-    if (el.parentElement && el.parentElement.closest('[data-ui-load]')) continue;   // inside a loaded one
-    if (phone || !el.closest(LOOPS)) el.setAttribute('data-ui-still', '');
-  }
-}
-
-/* every placeholder resolves on its own: a still one is held the moment its own load is done */
-export function loadAll(root = document) {
-  plan(root);
-  return Promise.all([...root.querySelectorAll('[data-ui-load]')].map(el => {
-    let opts = {};
-    try { opts = el.dataset.uiOpts ? JSON.parse(el.dataset.uiOpts) : {}; } catch (e) { console.warn('ui: bad data-ui-opts', el); }
-    return load(el, el.dataset.uiLoad, opts).catch(e => { console.warn(e); return null; });
-  }));
-}
-export function startAll(root = document) {
-  plan(root);
-  return Promise.all([...root.querySelectorAll('[data-ui]')].map(el => start(el)));
 }
 
 /** hold a fragment (its placeholder or root) on its finished picture from now on; it still plays while
@@ -729,5 +615,5 @@ export const POINTER_SVG = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d=
 /** a controller that also restarts, pauses and holds: for a fragment that returns its own destroy() */
 export const withLoop = (ctl, destroy) => ({ pause: ctl.pause, resume: ctl.resume, restart: ctl.restart, hold: ctl.hold, destroy });
 
-const ui = { load, loadAll, start, startAll, plan, loop, restart, hold, pausable, grounds, isStill, reduced, POINTER_SVG };
+const ui = { start, loop, restart, hold, pausable, grounds, isStill, reduced, POINTER_SVG };
 export default ui;

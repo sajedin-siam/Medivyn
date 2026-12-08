@@ -115,12 +115,13 @@ const routes: [string, string, Handler][] = [
   }],
   ['GET', '/patients/:id/records', (p) => {
     const u = requireRole('DOCTOR')
-    if (!db.appointments.some((a) => a.doctorId === u.id && a.patientId === p.id)) fail(403, 'Not your patient')
+    if (!db.appointments.some((a) => a.doctorId === u.id && a.patientId === p.id && a.status !== 'CANCELLED')) fail(403, 'Not your patient')
     return db.records.filter((r) => r.patientId === p.id)
   }],
   ['POST', '/appointments/:id/record', (p, b) => {
     const u = requireRole('DOCTOR')
     const a = db.appointments.find((x) => x.id === p.id && x.doctorId === u.id) ?? fail(404, 'Not found')
+    if (a.status !== 'BOOKED') fail(409, 'Only booked appointments can be completed')
     a.status = 'COMPLETED'
     const rec = { id: id('r'), patientId: a.patientId, patientName: a.patientName, doctorId: u.id, doctorName: u.name, date: now(), ...b }
     db.records.push(rec)
@@ -203,7 +204,8 @@ const routes: [string, string, Handler][] = [
     const u = requireRole('DOCTOR')
     const h = db.hospitals.find((x) => x.id === b.hospitalId) ?? fail(404, 'Hospital not found')
     if (!h.acceptsReferrals) fail(409, `${h.name} is not accepting referrals`)
-    const patient = db.users.find((x) => x.id === b.patientId) ?? fail(404, 'Patient not found')
+    const patient = db.users.find((x) => x.id === b.patientId && x.role === 'PATIENT') ?? fail(404, 'Patient not found')
+    if (!db.appointments.some((a) => a.doctorId === u.id && a.patientId === patient.id && a.status !== 'CANCELLED')) fail(403, 'Not your patient')
     const ref: Referral = { id: id('rf'), patientId: patient.id, patientName: patient.name, fromDoctorId: u.id, fromDoctor: u.name, hospitalId: h.id, hospitalName: h.name, service: b.service, reason: b.reason, status: 'PENDING', createdAt: now() }
     db.referrals.push(ref)
     return ref
@@ -221,6 +223,19 @@ const routes: [string, string, Handler][] = [
     }
     notify(ref.fromDoctorId, `${ref.hospitalName} responded to the referral for ${ref.patientName}: ${b.status.replaceAll('_', ' ').toLowerCase()}.`)
     audit(`Referral ${b.status.toLowerCase()}`, ref.patientName)
+    return ref
+  }],
+  ['POST', '/referrals/:id/follow-up', (p, b: { note: string }) => {
+    const doc = requireRole('DOCTOR')
+    const ref = db.referrals.find((r) => r.id === p.id && r.fromDoctorId === doc.id) ?? fail(404, 'Not found')
+    if (ref.status !== 'MORE_INFO_NEEDED') fail(409, 'This referral is not waiting for information')
+    const note = b?.note?.trim()
+    if (!note || note.length > 1000) fail(400, 'Enter the requested information')
+    const clarifications = (ref.clarifications ??= [])
+    clarifications.push({ request: ref.responseNote, reply: note })
+    ref.responseNote = undefined
+    ref.status = 'PENDING'
+    if (ref.hospitalId === ADMIN_HOSPITAL) notify('a1', `${doc.name} provided more information for a referral.`)
     return ref
   }],
   ['GET', '/referrals/:id/alternatives', (p) => {
@@ -263,16 +278,28 @@ const routes: [string, string, Handler][] = [
     r.status = 'CANCELLED'
     return r
   }],
-  ['POST', '/admin/blood-requests/:id/confirm-donation', (p) => {
+  ['GET', '/admin/blood-requests/:id/donors', (p) => {
     requireRole('HOSPITAL_ADMIN')
     const r = db.bloodRequests.find((x) => x.id === p.id) ?? fail(404, 'Not found')
-    if (r.acceptedDonors === 0) fail(409, 'No donor has accepted this request yet')
-    r.status = 'FULFILLED'
-    if (db.donorAlerts.some((a) => a.requestId === r.id && a.response === 'ACCEPTED')) {
-      const until = new Date(); until.setDate(until.getDate() + 90)
-      Object.assign(db.donorProfile, { active: false, lastDonation: now(), eligibleFrom: until.toISOString() })
-      notify('n1', 'Thank you for donating! You are inactive until your recovery period ends.')
-    }
+    if (r.status !== 'OPEN' || (db.donorProfile.eligibleFrom && new Date(db.donorProfile.eligibleFrom) > new Date())) return []
+    return db.donorAlerts.filter((a) => a.requestId === r.id && a.response === 'ACCEPTED' && !a.unitsDonated)
+      .map((a) => ({ responseId: a.id, donorName: db.users.find((u) => u.id === 'n1')?.name ?? 'Donor' }))
+  }],
+  ['POST', '/admin/blood-requests/:id/confirm-donation', (p, b: { responseId: string; units: number }) => {
+    requireRole('HOSPITAL_ADMIN')
+    const r = db.bloodRequests.find((x) => x.id === p.id) ?? fail(404, 'Not found')
+    const alert = db.donorAlerts.find((a) => a.id === b?.responseId && a.requestId === r.id) ?? fail(404, 'Not found')
+    if (r.status !== 'OPEN') fail(409, 'This request is no longer open')
+    if (alert.response !== 'ACCEPTED' || alert.unitsDonated || (db.donorProfile.eligibleFrom && new Date(db.donorProfile.eligibleFrom) > new Date()))
+      fail(409, 'This donor has no outstanding acceptance')
+    const received = (r.receivedUnits ?? 0) + b.units
+    if (!Number.isInteger(b.units) || b.units < 1 || received > r.units) fail(400, 'Enter the number of units received, up to the number still needed')
+    alert.unitsDonated = b.units
+    r.receivedUnits = received
+    if (received === r.units) r.status = 'FULFILLED'
+    const until = new Date(); until.setDate(until.getDate() + 90)
+    Object.assign(db.donorProfile, { active: false, lastDonation: now(), eligibleFrom: until.toISOString() })
+    notify('n1', 'Thank you for donating! You are inactive until your recovery period ends.')
     audit('Confirmed donation', `${r.bloodGroup} request ${r.id}`)
     return r
   }],
@@ -297,6 +324,7 @@ const routes: [string, string, Handler][] = [
     if (a.response !== 'PENDING') fail(409, 'You have already answered this request')
     const req = db.bloodRequests.find((r) => r.id === a.requestId)
     if (req && req.status !== 'OPEN') fail(409, 'This request is no longer open')
+    if (b.response === 'ACCEPTED' && !db.donorProfile.active) fail(409, 'You are currently unavailable to donate')
     a.response = b.response
     if (req && b.response === 'ACCEPTED') {
       req.acceptedDonors++
@@ -332,7 +360,9 @@ const routes: [string, string, Handler][] = [
   }],
   ['POST', '/chat', (_p, b: { messages: ChatMessage[] }): ChatMessage => {
     requireRole('PATIENT')
-    const last = b.messages.at(-1)?.text.toLowerCase() ?? ''
+    const last = b.messages.at(-1)?.text.normalize().toLowerCase() ?? ''
+    if (/আত্মহত্যা|নিজেকে মেরে ফেলতে চাই|নিজের জীবন শেষ করতে চাই|বেঁচে থাকতে চাই না|নিজের ক্ষতি করতে চাই/.test(last))
+      return { role: 'assistant', distress: true, text: 'আপনি এমন বোধ করছেন জেনে দুঃখিত। এখনই আপনার ডাক্তার বা বিশ্বাস করেন এমন কাউকে জানান। তাৎক্ষণিক বিপদে থাকলে ৯৯৯ নম্বরে কল করুন।' }
     if (/suicid|kill myself|end my life|self.?harm|hurt myself|no reason to live|hopeless/.test(last))
       return { role: 'assistant', distress: true, text: 'I am really sorry you are feeling this way. You deserve support right now. Please contact your doctor or a mental health helpline, or call 999 if you are in immediate danger. Would you like me to help you book an online session with a mental health doctor?' }
     if (/sleep|insomnia/.test(last))
@@ -343,7 +373,13 @@ const routes: [string, string, Handler][] = [
   }],
 
   // Notifications
-  ['GET', '/notifications', () => db.notifications[user().id] ?? []],
+  ['GET', '/notifications', (_p, _b, q) => {
+    const all = db.notifications[user().id] ?? []
+    const page = Number(q.get('page') ?? 0)
+    if (!Number.isInteger(page) || page < 0) fail(400, 'Invalid notification page')
+    const end = (page + 1) * 50
+    return { items: all.slice(end - 50, end), unreadCount: all.filter((n) => !n.read).length, hasMore: end < all.length }
+  }],
   ['POST', '/notifications/read-all', () => { (db.notifications[user().id] ?? []).forEach((n) => (n.read = true)) }],
 
   // Administration

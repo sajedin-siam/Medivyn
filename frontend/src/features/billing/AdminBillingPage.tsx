@@ -19,7 +19,7 @@ import { formatDate, formatTaka } from '../../lib/format'
 
 const billSchema = z.object({
   patientId: z.string().min(1, 'Choose a patient'),
-  description: z.string().trim().min(3, 'Describe the service'),
+  description: z.string().trim().min(3, 'Describe the service').max(255, 'Keep the description under 256 characters'),
   amount: z.coerce.number<string>().positive('Amount must be more than 0'),
 })
 type BillForm = z.output<typeof billSchema>
@@ -38,7 +38,7 @@ function CreateBillDialog({ open, onClose }: { open: boolean; onClose: () => voi
             {patients.data?.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.email})</option>)}
           </Select>
         </Field>
-        <Field label="Service" required error={errors.description?.message}><Input placeholder={t('e.g. Cardiology consultation')} {...register('description')} /></Field>
+        <Field label="Service" required error={errors.description?.message}><Input maxLength={255} placeholder={t('e.g. Cardiology consultation')} {...register('description')} /></Field>
         <Field label="Amount (৳)" required error={errors.amount?.message}><Input type="number" min="1" inputMode="numeric" {...register('amount')} /></Field>
         <div className="flex justify-end gap-2"><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" loading={create.isPending}>Create bill</Button></div>
       </form>

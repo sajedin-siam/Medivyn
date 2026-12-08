@@ -140,11 +140,11 @@ public class DemoData implements ApplicationRunner {
 		records.save(withId("r1", new MedicalRecord("p1", "Ayesha Rahman", "d1", "Dr. Tanvir Hasan", day(-20, 10), "Benign palpitations, likely stress related",
 			"Reduce caffeine. Review in 3 months if symptoms persist.", List.of(new Prescription("Propranolol 10 mg", "1 tablet when needed", "30 days")))));
 
-		var b1 = new Bill("p1", "Ayesha Rahman", "Cardiology consultation", new BigDecimal(1000), day(-20, 10));
+		var b1 = new Bill("h1", "p1", "Ayesha Rahman", "Cardiology consultation", new BigDecimal(1000), day(-20, 10));
 		b1.markPaid(PaymentType.MOBILE);
 		bills.saveAll(List.of(withId("b1", b1),
-			withId("b2", new Bill("p1", "Ayesha Rahman", "ECG test", new BigDecimal(600), day(-19, 10))),
-			withId("b3", new Bill("p2", "Kamal Uddin", "Cardiology consultation", new BigDecimal(1000), day(-2, 10)))));
+			withId("b2", new Bill("h1", "p1", "Ayesha Rahman", "ECG test", new BigDecimal(600), day(-19, 10))),
+			withId("b3", new Bill("h1", "p2", "Kamal Uddin", "Cardiology consultation", new BigDecimal(1000), day(-2, 10)))));
 
 		reports.saveAll(List.of(
 			withId("rep1", new MedicalReport("p1", "ecg-report.pdf", "application/pdf", day(-19, 10),
@@ -167,9 +167,9 @@ public class DemoData implements ApplicationRunner {
 				"Recurrent arrhythmia, needs specialist follow-up", day(-1, 10))),
 			withId("rf3", rf3)));
 
-		var br1 = new BloodRequest("p1", "Ayesha Rahman", BloodGroup.O_POS, 2, general, "Dhanmondi", true, hoursAgo(3));
+		var br1 = new BloodRequest("p1", "Ayesha Rahman", BloodGroup.O_POS, 2, general, "Dhanmondi", true, hoursAgo(3)).atHospital("h1");
 		br1.setCounts(6, 1, 2);
-		var br2 = new BloodRequest("a1", "Nusrat Jahan (admin)", BloodGroup.B_NEG, 1, general, "Dhanmondi", false, day(-1, 10));
+		var br2 = new BloodRequest("a1", "Nusrat Jahan (admin)", BloodGroup.B_NEG, 1, general, "Dhanmondi", false, day(-1, 10)).atHospital("h1");
 		br2.setCounts(3, 0, 1);
 		bloodRequests.saveAll(List.of(withId("br1", br1), withId("br2", br2)));
 		donorResponses.saveAll(List.of(

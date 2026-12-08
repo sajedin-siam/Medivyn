@@ -16,6 +16,7 @@ public class Bill extends BaseEntity {
 
 	@Column(nullable = false)
 	private String patientId;
+	private String hospitalId;
 	private String patientName;
 	private String description;
 	@Column(nullable = false, precision = 12, scale = 2)
@@ -29,8 +30,9 @@ public class Bill extends BaseEntity {
 	protected Bill() {
 	}
 
-	public Bill(String patientId, String patientName, String description, BigDecimal amount, Instant createdAt) {
+	public Bill(String hospitalId, String patientId, String patientName, String description, BigDecimal amount, Instant createdAt) {
 		this.patientId = patientId;
+		this.hospitalId = hospitalId;
 		this.patientName = patientName;
 		this.description = description;
 		this.amount = amount;
@@ -46,6 +48,10 @@ public class Bill extends BaseEntity {
 
 	public boolean isPaid() {
 		return status == Status.PAID;
+	}
+
+	public String getHospitalId() {
+		return hospitalId;
 	}
 
 	public String getPatientId() {

@@ -22,7 +22,19 @@ describe('RegisterPage', () => {
     expect(screen.getByText('Enter a valid email address')).toBeInTheDocument()
   })
 
-  it('creates a pending doctor account', async () => {
+  it('directs a completed preview to the existing demo accounts', async () => {
+    setup()
+    await user.type(screen.getByLabelText(/^Full name/), 'Example Patient')
+    await user.type(screen.getByLabelText(/^Email/), 'preview@example.com')
+    await user.type(screen.getByLabelText(/^Password/), 'secret123')
+    await user.type(screen.getByLabelText(/^Confirm password/), 'secret123')
+    await user.click(screen.getByRole('button', { name: 'Create account' }))
+    expect(await screen.findByRole('heading', { name: 'Registration preview complete' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Go to demo sign-in' })).toHaveAttribute('href', '/login')
+    expect(screen.queryByText('You can now sign in.')).not.toBeInTheDocument()
+  })
+
+  it('shows a pending doctor registration in the preview', async () => {
     setup()
     await user.click(screen.getByText('Doctor'))
     await user.type(screen.getByLabelText(/^Full name/), 'Dr. Test Person')
@@ -31,6 +43,6 @@ describe('RegisterPage', () => {
     await user.type(screen.getByLabelText(/^Password/), 'secret123')
     await user.type(screen.getByLabelText(/^Confirm password/), 'secret123')
     await user.click(screen.getByRole('button', { name: 'Create account' }))
-    expect(await screen.findByText(/pending/i)).toBeInTheDocument()
+    expect(await screen.findByText(/Doctor approval is pending in this preview/)).toBeInTheDocument()
   })
 })

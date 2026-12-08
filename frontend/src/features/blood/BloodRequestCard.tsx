@@ -20,6 +20,7 @@ export function BloodRequestCard({ r, actions, showRequester }: { r: BloodReques
             <StatusBadge status={r.status} />
           </div>
           <p className="text-sm text-neutral-500">{r.area} · {formatDateTime(r.createdAt)}{showRequester && ` · ${t('by {{name}}', { name: r.requesterName })}`}</p>
+          {!!r.receivedUnits && <p className="mt-2 text-sm">{t('{{received}} of {{needed}} units received', { received: r.receivedUnits, needed: r.units })}</p>}
           <dl className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-neutral-600">
             <div className="flex items-center gap-1.5"><Users className="size-4" aria-hidden /><dt className="sr-only">{t('Notified')}</dt><dd>{t('{{count}} donors notified', { count: r.notifiedDonors })}</dd></div>
             <div className="flex items-center gap-1.5"><UserCheck className="size-4 text-brand-600" aria-hidden /><dt className="sr-only">{t('Accepted')}</dt><dd>{t('{{count}} accepted', { count: r.acceptedDonors })}</dd></div>

@@ -8,6 +8,8 @@ import java.math.BigDecimal;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class AccountService {
@@ -35,6 +37,12 @@ public class AccountService {
 		if (users.findByEmailIgnoreCase(email).isPresent()) throw ApiException.conflict("An account with this email already exists");
 
 		String id = keycloak.createUser(name, email, r.password(), r.role());
+		TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+			@Override
+			public void afterCompletion(int status) {
+				if (status == STATUS_ROLLED_BACK) keycloak.discardUser(id);
+			}
+		});
 		User user = switch (r.role()) {
 			case PATIENT -> new Patient(id, name, email);
 			case DONOR -> new Donor(id, name, email, r.bloodGroup());
@@ -42,7 +50,8 @@ public class AccountService {
 			case HOSPITAL_ADMIN -> throw new IllegalStateException();
 		};
 		user.setPhone(r.phone());
-		users.save(user);
+		users.saveAndFlush(user);
+		keycloak.enableUser(id);
 		if (user instanceof Doctor) {
 			users.findAdmins().forEach(a -> notifications.notify(a.getId(), name + " registered as a doctor and is waiting for approval."));
 		}

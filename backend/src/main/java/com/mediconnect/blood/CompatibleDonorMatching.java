@@ -32,7 +32,7 @@ class CompatibleDonorMatching implements MatchingStrategy {
 	@Override
 	public List<Donor> match(BloodRequest request) {
 		Instant now = Instant.now();
-		Optional<Hospital> at = hospitals.findFirstByNameIgnoreCase(request.getHospital()).filter(h -> h.getLatitude() != null && h.getLongitude() != null);
+		Optional<Hospital> at = Optional.ofNullable(request.getHospitalId()).flatMap(hospitals::findById).filter(h -> h.getLatitude() != null && h.getLongitude() != null);
 		Comparator<Donor> nearest = Comparator.comparingDouble(d -> distanceKm(at, d) < 0 ? Double.MAX_VALUE : distanceKm(at, d));
 		return donors.findByActiveTrue().stream()
 			.filter(d -> d.canDonate(now) && d.getBloodGroup().canDonateTo(request.getBloodGroup()))

@@ -35,7 +35,7 @@ MediConnect is a web and mobile platform that manages the daily work of a hospit
 - **finds nearby blood donors quickly** while keeping every donor's location private, and
 - **supports mental wellbeing** with a private journal, mood trends and an AI chatbot.
 
-> **Current state of this repository:** it holds the **web frontend** (React, in `frontend/`), a static landing page and the **Spring Boot backend** (a modular monolith in `backend/`), with Docker Compose for PostgreSQL and Keycloak. The frontend also runs on its own in **mock mode**, where an in-browser fake API with the same demo data stands in for the backend. Not built yet: Kafka, Temporal, Redis, real SSLCommerz/bKash checkout, push notifications and HL7 FHIR exchange. Reports go to local disk or an S3-compatible bucket, notifications can also go by email and SMS, and donors are matched by distance from the hospital. Payments run as an instant sandbox behind their interface. The AI features use Google Gemini when a key is set, and sample answers otherwise. The SRS document is not committed yet.
+> **Current state of this repository:** it holds the **web frontend** (React, in `frontend/`), a static landing page and the **Spring Boot backend** (a modular monolith in `backend/`), with Docker Compose for PostgreSQL and Keycloak. The frontend also runs on its own in **mock mode**, where an in-browser fake API with the same demo data stands in for the backend. Not built yet: Kafka, Temporal, Redis, real SSLCommerz/bKash checkout, push notifications and HL7 FHIR exchange. Reports go to local disk or an S3-compatible bucket, notifications can also go by email and SMS, and donors are matched by distance from the hospital. Live billing uses cash at the counter. Card and bKash are simulated in browser demo mode. The AI features use Google Gemini when a key is set, and sample answers otherwise. The SRS document is not committed yet.
 
 ---
 
@@ -74,8 +74,8 @@ MediConnect is a web and mobile platform that manages the daily work of a hospit
 
 ### Billing and payments
 - Hospital admins create bills for appointments
-- Patients view and pay bills (cash, card through SSLCommerz, mobile payment through bKash)
-- Card and bKash bills are marked paid only when the payment gateway confirms; cash bills stay unpaid until staff mark them paid at the counter
+- Patients view bills and can pay at the hospital counter
+- Cash bills stay unpaid until staff mark them paid at the counter
 - New payment methods plug in through a common `PaymentMethod` interface
 
 ### Medical reports
@@ -286,7 +286,7 @@ On Windows PowerShell use `$env:DB_USERNAME="mediconnect"` and so on.
 docker compose up -d
 ```
 
-This starts PostgreSQL on port 5432 and Keycloak on **http://localhost:8180** (admin console login `admin` / `admin`). Keycloak imports `keycloak/mediconnect-realm.json` on first start, including the demo users (every demo password is `demo1234`).
+This starts PostgreSQL on port 5432 and Keycloak on **http://localhost:8180** (admin console login `admin` / `admin`). Keycloak imports the realm and `keycloak/mediconnect-users-0.json` on first start (every demo password is `demo1234`).
 
 If another PostgreSQL already uses port 5432, start it on another port and point the API at it:
 
@@ -387,7 +387,7 @@ app.blood.reminder.window-minutes=20
 app.blood.recovery-period-days=90
 ```
 
-> **AI mode:** keep `AI_MODE=mock` for development and demos so the app never depends on an external API or sends patient data out. With `AI_MODE=gemini`, report files and chat messages are sent to Google; check Google's data terms first (on the free tier Google may use the data to improve its products).
+> **AI mode:** keep `AI_MODE=mock` for development and demos so the app never depends on an external API or sends patient data out. With `AI_MODE=gemini`, chat messages are sent to Google. Report summaries are off by default. Enable `REPORTS_EXTERNAL_SUMMARIES=true` only when sending original report files to Gemini is approved for the deployment.
 
 > **Recovery period:** the value above is a placeholder. Set it according to hospital policy.
 

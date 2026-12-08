@@ -14,6 +14,7 @@ import { Field, Select, Textarea } from '../../components/ui/form'
 import { useAction } from '../../hooks/useAction'
 import { cn, formatDate } from '../../lib/format'
 import { SERVICES } from './services'
+import { ReferralClarifications } from './ReferralClarifications'
 
 export function HospitalOption({ h, selected, onSelect }: { h: Hospital; selected?: boolean; onSelect?: () => void }) {
   const { t } = useTranslation()
@@ -39,7 +40,7 @@ function NewReferralDialog({ open, onClose, initialPatient, preset }: {
   const [reason, setReason] = useState(preset?.reason ?? '')
 
   const appts = useQuery({ queryKey: ['appointments'], queryFn: () => api.get<Appointment[]>('/appointments'), enabled: open })
-  const patients = [...new Map(appts.data?.map((a) => [a.patientId, a.patientName])).entries()]
+  const patients = [...new Map(appts.data?.filter((a) => a.status !== 'CANCELLED').map((a) => [a.patientId, a.patientName])).entries()]
   const hospitals = useQuery({ queryKey: ['hospitals', service], queryFn: () => api.get<Hospital[]>(`/hospitals?service=${encodeURIComponent(service)}`), enabled: open && !!service })
   const send = useAction(() => api.post('/referrals', { patientId, hospitalId, service, reason }), { success: 'Referral sent', invalidate: [['referrals']], onSuccess: onClose })
 
@@ -71,7 +72,7 @@ function NewReferralDialog({ open, onClose, initialPatient, preset }: {
           </fieldset>
         )}
         <Field label="Reason and clinical summary" required><Textarea value={reason} onChange={(e) => setReason(e.target.value)} required /></Field>
-        <p className="text-xs text-neutral-500">{t('If the hospital accepts, the patient’s medical reports are sent to it automatically.')}</p>
+        <p className="text-xs text-neutral-500">{t('If the hospital accepts, its staff can download the patient’s available report files.')}</p>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
           <Button type="submit" disabled={!patientId || !hospitalId || !reason.trim()} loading={send.isPending}><Send className="size-4" /> Send referral</Button>
@@ -95,11 +96,31 @@ function AlternativesDialog({ referral, onClose, onPick }: { referral: Referral 
   )
 }
 
+function FollowUpDialog({ referral, onClose }: { referral: Referral; onClose: () => void }) {
+  const [note, setNote] = useState('')
+  const send = useAction(() => api.post(`/referrals/${referral.id}/follow-up`, { note: note.trim() }), {
+    success: 'Information sent', invalidate: [['referrals']], onSuccess: onClose,
+  })
+  return <Dialog open onClose={onClose} title="Provide more information">
+    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); send.mutate(undefined) }}>
+      {referral.responseNote && <p className="text-sm text-neutral-600">{referral.responseNote}</p>}
+      <Field label="Reply to the hospital" required>
+        <Textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} required />
+      </Field>
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
+        <Button type="submit" disabled={!note.trim()} loading={send.isPending}>Send information</Button>
+      </div>
+    </form>
+  </Dialog>
+}
+
 export function DoctorReferralsPage() {
   const { t } = useTranslation()
   const [params] = useSearchParams()
   const [open, setOpen] = useState(!!params.get('patient'))
   const [preset, setPreset] = useState<{ patientId: string; service: string; reason: string } | undefined>()
+  const [followUpFor, setFollowUpFor] = useState<Referral | null>(null)
   const [alternativesFor, setAlternativesFor] = useState<Referral | null>(null)
   const refs = useQuery({ queryKey: ['referrals'], queryFn: () => api.get<Referral[]>('/referrals') })
 
@@ -117,9 +138,11 @@ export function DoctorReferralsPage() {
                     <p className="font-medium">{r.patientName} → {r.hospitalName}</p>
                     <p className="text-sm text-neutral-500"><Badge tone="accent">{r.service}</Badge> <span className="ml-1">{formatDate(r.createdAt)}</span></p>
                     <p className="mt-1 text-sm text-neutral-600">{r.reason}</p>
+                    <ReferralClarifications referral={r} />
                     {r.responseNote && <p className="mt-1 text-sm text-neutral-800">{t('Hospital:')} “{r.responseNote}”</p>}
                   </div>
                   <StatusBadge status={r.status} />
+                  {r.status === 'MORE_INFO_NEEDED' && <Button size="sm" onClick={() => setFollowUpFor(r)}>Provide more information</Button>}
                   {(r.status === 'DECLINED' || r.status === 'MORE_INFO_NEEDED') && (
                     <Button size="sm" variant="secondary" onClick={() => setAlternativesFor(r)}>See alternatives</Button>
                   )}
@@ -130,6 +153,7 @@ export function DoctorReferralsPage() {
         </QueryState>
       </Card>
       {open && <NewReferralDialog open onClose={() => setOpen(false)} initialPatient={params.get('patient') ?? undefined} preset={preset} />}
+      {followUpFor && <FollowUpDialog key={followUpFor.id} referral={followUpFor} onClose={() => setFollowUpFor(null)} />}
       <AlternativesDialog referral={alternativesFor} onClose={() => setAlternativesFor(null)}
         onPick={(r) => { setAlternativesFor(null); setPreset({ patientId: r.patientId, service: r.service, reason: r.reason }); setOpen(true) }} />
     </>

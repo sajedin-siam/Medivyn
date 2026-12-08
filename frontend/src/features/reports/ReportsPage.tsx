@@ -3,7 +3,7 @@ import { FileText, Send, Sparkles, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { api } from '../../api/client'
+import { API_MODE, api } from '../../api/client'
 import type { Hospital, MedicalReport } from '../../api/types'
 import { EmptyState, PageHeader, QueryState } from '../../components/common'
 import { Badge } from '../../components/ui/badge'
@@ -43,6 +43,7 @@ export function ReportsPage() {
   const reports = useQuery({ queryKey: ['reports'], queryFn: () => api.get<MedicalReport[]>('/reports') })
   const fileRef = useRef<HTMLInputElement>(null)
   const [sending, setSending] = useState<MedicalReport | null>(null)
+  const download = useAction((report: MedicalReport) => api.download(`/reports/${report.id}/file`, report.fileName))
   const upload = useAction((file: File) => {
     const fd = new FormData()
     fd.append('file', file)
@@ -75,12 +76,13 @@ export function ReportsPage() {
                 </div>
                 <div className="mt-4 flex-1 rounded-lg bg-neutral-50 p-3 text-sm">
                   <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-accent-600"><Sparkles className="size-3.5" aria-hidden /> {t('AI summary')}</p>
-                  {r.aiSummary ? <p className="text-neutral-700">{r.aiSummary}</p> : <p className="text-neutral-500">{t('Summary unavailable right now. Your report is saved and can still be viewed and sent.')}</p>}
+                  {r.aiSummary ? <p className="text-neutral-700">{r.aiSummary}</p> : <p className="text-neutral-500">{t('Summary unavailable right now.')}</p>}
                   <p className="mt-2 text-xs font-medium text-neutral-600">{t('Assistive only. Not a diagnosis.')}</p>
                 </div>
                 <div className="mt-4 flex flex-wrap items-center gap-2">
                   {r.sentTo.map((h) => <Badge key={h} tone="success">{t('Sent to {{hospital}}', { hospital: h })}</Badge>)}
-                  <Button size="sm" variant="secondary" className="ml-auto" onClick={() => setSending(r)}><Send className="size-4" /> Send to hospital</Button>
+                  {r.hasFile && <Button size="sm" variant="secondary" loading={download.isPending && download.variables === r} onClick={() => download.mutate(r)}>Download</Button>}
+                  {(API_MODE === 'mock' || r.hasFile) && <Button size="sm" variant="secondary" className="ml-auto" onClick={() => setSending(r)}><Send className="size-4" /> Send to hospital</Button>}
                 </div>
               </Card>
             ))}

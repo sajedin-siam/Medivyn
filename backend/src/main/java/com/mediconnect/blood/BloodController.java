@@ -6,6 +6,9 @@ import com.mediconnect.blood.BloodService.DonorProfileDto;
 import com.mediconnect.blood.BloodService.NewBloodRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 import java.util.List;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -52,10 +55,19 @@ class BloodController {
 		return service.cancel(id);
 	}
 
+	record NewDonation(@NotBlank String responseId, @Min(1) @Max(10) int units) {
+	}
+
+	@GetMapping("/admin/blood-requests/{id}/donors")
+	@PreAuthorize("hasRole('HOSPITAL_ADMIN')")
+	List<BloodService.DonationCandidate> candidates(@PathVariable String id) {
+		return service.candidates(id);
+	}
+
 	@PostMapping("/admin/blood-requests/{id}/confirm-donation")
 	@PreAuthorize("hasRole('HOSPITAL_ADMIN')")
-	BloodRequestDto confirm(@PathVariable String id) {
-		return service.confirmDonation(id);
+	BloodRequestDto confirm(@PathVariable String id, @Valid @RequestBody NewDonation body) {
+		return service.confirmDonation(id, body.responseId(), body.units());
 	}
 
 	@GetMapping("/donor/profile")

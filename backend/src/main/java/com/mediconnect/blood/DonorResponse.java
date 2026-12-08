@@ -30,6 +30,7 @@ public class DonorResponse extends BaseEntity {
 	private boolean urgent;
 	@Enumerated(EnumType.STRING)
 	private Answer response;
+	private int unitsDonated;
 	private Instant createdAt;
 
 	protected DonorResponse() {
@@ -55,6 +56,16 @@ public class DonorResponse extends BaseEntity {
 		if (response != Answer.PENDING) throw ApiException.conflict("You have already answered this request");
 		if (a == null || a == Answer.PENDING) throw ApiException.badRequest("Answer accept or decline");
 		response = a;
+	}
+
+	void confirmDonation(int units) {
+		if (response != Answer.ACCEPTED || unitsDonated > 0)
+			throw ApiException.conflict("This donor has no outstanding acceptance");
+		unitsDonated = units;
+	}
+
+	boolean hasDonated() {
+		return unitsDonated > 0;
 	}
 
 	public String getRequestId() {
