@@ -25,3 +25,4 @@ dist-ssr
 
 # design-skill working files (browser profiles, screenshots, deal history)
 .taste-skill/
+.vercel/

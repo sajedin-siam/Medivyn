@@ -1,0 +1,86 @@
+envVarGroups:
+  - name: medivyn-demo-identity-client
+    envVars:
+      - key: KEYCLOAK_BACKEND_SECRET
+        generateValue: true
+services:
+  - type: web
+    name: medivyn-demo-api
+    runtime: docker
+    region: singapore
+    plan: free
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    autoDeployTrigger: commit
+    healthCheckPath: /api/health
+    envVars:
+      - fromGroup: medivyn-demo-identity-client
+      - key: RENDER_DATABASE_URL
+        fromDatabase:
+          name: medivyn-demo-db
+          property: connectionString
+      - key: DB_USERNAME
+        fromDatabase:
+          name: medivyn-demo-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: medivyn-demo-db
+          property: password
+      - key: KEYCLOAK_URL
+        fromService:
+          type: web
+          name: medivyn-demo-auth
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: REPORTS_ENCRYPTION_KEY
+        generateValue: true
+      - key: DEMO_DATA
+        value: 'false'
+      - key: REPORTS_STORE
+        value: postgres
+      - key: SPRING_FLYWAY_INIT_SQLS
+        value: CREATE SCHEMA IF NOT EXISTS keycloak
+      - key: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE
+        value: '5'
+  - type: web
+    name: medivyn-demo-auth
+    runtime: docker
+    region: singapore
+    plan: free
+    dockerContext: .
+    dockerfilePath: ./deploy/render/keycloak.Dockerfile
+    autoDeployTrigger: commit
+    healthCheckPath: /realms/mediconnect/.well-known/openid-configuration
+    envVars:
+      - fromGroup: medivyn-demo-identity-client
+      - key: RENDER_DATABASE_URL
+        fromDatabase:
+          name: medivyn-demo-db
+          property: connectionString
+      - key: KC_DB_USERNAME
+        fromDatabase:
+          name: medivyn-demo-db
+          property: user
+      - key: KC_DB_PASSWORD
+        fromDatabase:
+          name: medivyn-demo-db
+          property: password
+      - key: KC_BOOTSTRAP_ADMIN_USERNAME
+        value: admin
+      - key: KC_BOOTSTRAP_ADMIN_PASSWORD
+        generateValue: true
+      - key: APP_URL
+        sync: false
+      - key: KC_DB_SCHEMA
+        value: keycloak
+      - key: KC_DB_POOL_MAX_SIZE
+        value: '6'
+      - key: JAVA_OPTS_KC_HEAP
+        value: -Xms96m -Xmx256m
+databases:
+  - name: medivyn-demo-db
+    databaseName: mediconnect
+    postgresMajorVersion: '16'
+    region: singapore
+    plan: free
+    ipAllowList: []
