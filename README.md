@@ -286,7 +286,7 @@ On Windows PowerShell use `$env:DB_USERNAME="mediconnect"` and so on.
 docker compose up -d
 ```
 
-This starts PostgreSQL on port 5432 and Keycloak on **http://localhost:8180** (admin console login `admin` / `admin`). Keycloak imports `keycloak/mediconnect-realm.json` on first start, including the demo users (every demo password is `demo1234`).
+This starts PostgreSQL on port 5432 and Keycloak on **http://localhost:8180** (admin console login `admin` / `admin`). Keycloak imports the realm and `keycloak/mediconnect-users-0.json` on first start (every demo password is `demo1234`).
 
 If another PostgreSQL already uses port 5432, start it on another port and point the API at it:
 

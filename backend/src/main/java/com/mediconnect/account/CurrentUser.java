@@ -1,6 +1,7 @@
 package com.mediconnect.account;
 
 import com.mediconnect.common.ApiException;
+import com.mediconnect.referral.HospitalRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -15,18 +16,45 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class CurrentUser {
 
 	private final UserRepository users;
+	private final HospitalRepository hospitals;
 	private final TransactionTemplate newTx;
 
-	CurrentUser(UserRepository users, PlatformTransactionManager tx) {
+	CurrentUser(UserRepository users, HospitalRepository hospitals, PlatformTransactionManager tx) {
 		this.users = users;
+		this.hospitals = hospitals;
 		this.newTx = new TransactionTemplate(tx);
 		this.newTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
 	}
 
 	public User get() {
+		var auth = authentication();
+		User user = users.findById(auth.getToken().getSubject()).orElseGet(() -> provision(auth));
+		if (user instanceof HospitalAdmin && (!hasAdminRole(auth) || !hasAssignedHospital(user))) throw ApiException.forbidden();
+		return user;
+	}
+
+	public String id() {
+		return authentication().getToken().getSubject();
+	}
+
+	private JwtAuthenticationToken authentication() {
 		if (!(SecurityContextHolder.getContext().getAuthentication() instanceof JwtAuthenticationToken auth))
 			throw new ApiException(HttpStatus.UNAUTHORIZED, "Not signed in");
-		return users.findById(auth.getToken().getSubject()).orElseGet(() -> provision(auth));
+		return auth;
+	}
+
+	public boolean isHospitalAdmin() {
+		return SecurityContextHolder.getContext().getAuthentication() instanceof JwtAuthenticationToken auth
+			&& hasAdminRole(auth) && users.findById(auth.getToken().getSubject()).filter(this::hasAssignedHospital).isPresent();
+	}
+
+	private static boolean hasAdminRole(JwtAuthenticationToken auth) {
+		return auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_HOSPITAL_ADMIN"));
+	}
+
+	private boolean hasAssignedHospital(User user) {
+		return user instanceof HospitalAdmin admin && admin.getHospitalId() != null
+			&& !admin.getHospitalId().isBlank() && hospitals.existsById(admin.getHospitalId());
 	}
 
 	/** Loads the user as the given type, for endpoints whose role check already ran. */

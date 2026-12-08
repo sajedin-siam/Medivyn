@@ -164,6 +164,27 @@ class ApiBusinessRulesTest {
 	}
 
 	@Test
+	void anUnprovisionedAdminHasNoAdminPortalAccess() throws Exception {
+		mvc.perform(get("/admin/doctors").with(as("unprovisioned", Role.HOSPITAL_ADMIN)))
+			.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void anAdminWithoutAnAssignedHospitalHasNoHospitalAccess() throws Exception {
+		users.save(new com.mediconnect.account.HospitalAdmin("unassigned", "Unassigned Admin", "unassigned@example.test", null));
+		var admin = as("unassigned", Role.HOSPITAL_ADMIN);
+		mvc.perform(get("/bills").with(admin)).andExpect(status().isForbidden());
+		mvc.perform(get("/blood-requests").with(admin)).andExpect(status().isForbidden());
+	}
+
+	@Test
+	void aFormerAdminWithThePatientRoleCannotUseHospitalAccess() throws Exception {
+		var patientToken = as("a1", Role.PATIENT);
+		mvc.perform(get("/bills").with(patientToken)).andExpect(status().isForbidden());
+		mvc.perform(get("/blood-requests").with(patientToken)).andExpect(status().isForbidden());
+	}
+
+	@Test
 	void stopsAPatientFromTouchingAnotherPatientsBillReportOrAppointment() throws Exception {
 		mvc.perform(json(post("/bills/b2/pay"), "{\"method\":\"CARD\"}").with(OTHER_PATIENT)).andExpect(status().isForbidden());
 		mvc.perform(json(post("/reports/rep1/send"), "{\"hospitalId\":\"h2\"}").with(OTHER_PATIENT)).andExpect(status().isForbidden());

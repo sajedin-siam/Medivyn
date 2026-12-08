@@ -21,7 +21,7 @@ services:
   keycloak:
     image: quay.io/keycloak/keycloak:26.4
     restart: unless-stopped
-    # production mode; the realm (clients, roles, demo users) is imported only the first time
+    # production mode; the realm (clients, roles, and the service account) is imported only the first time
     command: start --import-realm
     environment:
       KC_DB: postgres
@@ -42,7 +42,7 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-set-GOOGLE_CLIENT_ID}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-set-GOOGLE_CLIENT_SECRET}
     volumes:
-      - ../keycloak:/opt/keycloak/data/import:ro
+      - ../keycloak/mediconnect-realm.json:/opt/keycloak/data/import/mediconnect-realm.json:ro
     depends_on:
       db:
         condition: service_healthy

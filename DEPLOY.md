@@ -87,7 +87,7 @@ Fill in `.env`:
   `129.154.20.31` → `DOMAIN=129-154-20-31.sslip.io`. If you own a domain, point an `A` record at the IP and use it instead.
 - **`DB_PASSWORD`**, **`KEYCLOAK_ADMIN_PASSWORD`**, **`KEYCLOAK_BACKEND_SECRET`**: run `openssl rand -base64 24` three times and paste one value into each.
 - **`REPORTS_ENCRYPTION_KEY`**: paste the output of `openssl rand -base64 32`. **Back this value up somewhere safe**: without it, uploaded reports can never be decrypted.
-- **`DEMO_DATA`**: `true` for a showcase with the demo hospital and accounts, `false` for real use (see *Before real patients use it*).
+- **`DEMO_DATA`**: leave `false` in this deployment. Use the root Compose file for local demo identities.
 - **`AI_MODE`** / **`GEMINI_API_KEY`**: leave `mock`, or set `gemini` and your key.
 
 Save with `Ctrl+O`, `Enter`, `Ctrl+X`.
@@ -108,7 +108,6 @@ docker compose logs -f web   # Caddy: certificate messages
 docker compose logs -f backend
 ```
 
-Demo logins (when `DEMO_DATA=true`): `patient@demo.test`, `doctor@demo.test`, `donor@demo.test`, `admin@demo.test`, password `demo1234`.
 
 ## 8. Turn on daily backups
 
@@ -167,7 +166,7 @@ docker compose exec -T backend tar xzf - -C /data < ~/backups/reports-2026-12-03
 
 ## Before real patients use it
 
-- Set `DEMO_DATA=false` **before the first start**, and in the Keycloak admin console delete the demo users (realm *mediconnect* → Users). Their password `demo1234` is public in the README.
+- Keep `DEMO_DATA=false`. On an existing deployment, remove demo users and revoke their sessions in the Keycloak admin console. The first-start import does not change an existing realm.
 - A hospital admin account and the hospital itself are created only by the demo data today. Real use needs the first admin to be set up by hand (create the user in Keycloak with the `HOSPITAL_ADMIN` role and a matching row in the database); this is not automated yet.
 - Leave `REPORTS_EXTERNAL_SUMMARIES=false` unless your deployment is approved to send original report files to Gemini. `AI_MODE=gemini` enables live chat and requires a Gemini key.
 - The Keycloak admin console is reachable from the internet at `/sso/admin`; keep `KEYCLOAK_ADMIN_PASSWORD` long and secret.
