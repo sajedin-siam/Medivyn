@@ -9,11 +9,11 @@ import { Field, Input, Select } from '../../components/ui/form'
 import { useAction } from '../../hooks/useAction'
 import { bloodRequestSchema, type BloodRequestForm, type BloodRequestInput } from './schemas'
 
-export function BloodRequestDialog({ open, onClose, defaultHospital }: { open: boolean; onClose: () => void; defaultHospital?: string }) {
+export function BloodRequestDialog({ open, onClose, hospital }: { open: boolean; onClose: () => void; hospital?: { name: string; area: string } }) {
   const { t } = useTranslation()
   const { register, handleSubmit, reset, formState: { errors } } = useForm<BloodRequestInput, unknown, BloodRequestForm>({
     resolver: zodResolver(bloodRequestSchema),
-    defaultValues: { units: '1', urgent: false, hospital: defaultHospital ?? '', area: '' },
+    defaultValues: { units: '1', urgent: false, hospital: hospital?.name ?? '', area: hospital?.area ?? '' },
   })
   const post = useAction((v: BloodRequestForm) => api.post('/blood-requests', v), {
     success: 'Request posted. Matching donors are being notified.',
@@ -30,8 +30,8 @@ export function BloodRequestDialog({ open, onClose, defaultHospital }: { open: b
           </Field>
           <Field label="Units (bags)" required error={errors.units?.message}><Input type="number" min="1" max="10" {...register('units')} /></Field>
         </div>
-        <Field label="Hospital" required error={errors.hospital?.message}><Input {...register('hospital')} /></Field>
-        <Field label="Area" required error={errors.area?.message} hint="Used to find nearby donors."><Input placeholder={t('e.g. Dhanmondi')} {...register('area')} /></Field>
+        <Field label="Hospital" required error={errors.hospital?.message}><Input readOnly={!!hospital} {...register('hospital')} /></Field>
+        <Field label="Area" required error={errors.area?.message} hint="Used to find nearby donors."><Input readOnly={!!hospital} placeholder={t('e.g. Dhanmondi')} {...register('area')} /></Field>
         <label className="flex items-center gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm">
           <input type="checkbox" className="size-4 accent-red-600" {...register('urgent')} />
           <span><span className="font-medium text-red-800">{t('Urgent')}</span><span className="block text-xs text-red-700">{t('Needed within the next few hours.')}</span></span>

@@ -4,7 +4,7 @@ import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import com.mediconnect.account.AccountDtos.UserDto;
 import com.mediconnect.account.CurrentUser;
 import com.mediconnect.account.Patient;
-import com.mediconnect.account.Role;
+import com.mediconnect.account.HospitalAdmin;
 import com.mediconnect.account.User;
 import com.mediconnect.account.UserRepository;
 import com.mediconnect.audit.AuditService;
@@ -64,21 +64,21 @@ public class BillingService {
 	@Transactional(readOnly = true)
 	public List<BillDto> list() {
 		User u = current.get();
-		var list = u.getRole() == Role.HOSPITAL_ADMIN ? bills.findAllByOrderByCreatedAtDesc() : bills.findByPatientIdOrderByCreatedAtDesc(u.getId());
+		var list = u instanceof HospitalAdmin admin ? bills.findByHospitalIdOrderByCreatedAtDesc(admin.getHospitalId()) : bills.findByPatientIdOrderByCreatedAtDesc(u.getId());
 		return list.stream().map(BillDto::of).toList();
 	}
 
 	@Transactional(readOnly = true)
 	public List<UserDto> patients() {
-		return users.findPatients().stream().map(UserDto::of).toList();
+		return users.findPatientsAtHospital(current.as(HospitalAdmin.class).getHospitalId(), null).stream().map(UserDto::of).toList();
 	}
 
 	@Transactional
 	public BillDto create(NewBill b) {
-		User admin = current.get();
-		Patient patient = users.findById(b.patientId()).filter(Patient.class::isInstance).map(Patient.class::cast)
+		HospitalAdmin admin = current.as(HospitalAdmin.class);
+		Patient patient = users.findPatientsAtHospital(admin.getHospitalId(), b.patientId()).stream().findFirst()
 			.orElseThrow(() -> ApiException.notFound("Patient not found"));
-		Bill bill = bills.save(new Bill(patient.getId(), patient.getName(), b.description().trim(), b.amount(), Instant.now()));
+		Bill bill = bills.save(new Bill(admin.getHospitalId(), patient.getId(), patient.getName(), b.description().trim(), b.amount(), Instant.now()));
 		notifications.notify(patient.getId(), "New bill: " + bill.getDescription() + " (৳" + bill.getAmount().stripTrailingZeros().toPlainString() + ").");
 		audit.record(admin.getName(), "Created bill", bill.getDescription() + " (" + patient.getName() + ")");
 		return BillDto.of(bill);
@@ -97,8 +97,9 @@ public class BillingService {
 
 	@Transactional
 	public BillDto markPaidCash(String id) {
-		User admin = current.get();
+		HospitalAdmin admin = current.as(HospitalAdmin.class);
 		Bill bill = bills.findById(id).orElseThrow(ApiException::notFound);
+		if (!admin.getHospitalId().equals(bill.getHospitalId())) throw ApiException.notFound();
 		bill.markPaid(PaymentType.CASH);
 		audit.record(admin.getName(), "Marked bill paid (cash)", bill.getDescription() + " (" + bill.getPatientName() + ")");
 		return BillDto.of(bill);

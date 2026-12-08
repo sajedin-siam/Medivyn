@@ -173,3 +173,5 @@ docker compose exec -T backend tar xzf - -C /data < ~/backups/reports-2026-12-03
 - The Keycloak admin console is reachable from the internet at `/sso/admin`; keep `KEYCLOAK_ADMIN_PASSWORD` long and secret.
 
 Reports shared before the hospital access migration must be shared again. Historical name-only delivery markers do not grant access.
+
+The hospital-ownership migration leaves bills and blood requests without an unambiguous hospital out of admin views. Verify ownership before assigning those records. Patients retain access to their own records.

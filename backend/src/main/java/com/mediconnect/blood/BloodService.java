@@ -3,7 +3,8 @@ package com.mediconnect.blood;
 import com.mediconnect.account.CurrentUser;
 import com.mediconnect.account.Donor;
 import com.mediconnect.account.DonorRepository;
-import com.mediconnect.account.Role;
+import com.mediconnect.account.HospitalAdmin;
+import com.mediconnect.referral.HospitalRepository;
 import com.mediconnect.account.User;
 import com.mediconnect.audit.AuditService;
 import com.mediconnect.common.ApiException;
@@ -53,6 +54,7 @@ public class BloodService {
 	private final BloodRequestRepository requests;
 	private final DonorResponseRepository responses;
 	private final DonorRepository donors;
+	private final HospitalRepository hospitals;
 	private final MatchingStrategy matching;
 	private final CurrentUser current;
 	private final NotificationService notifications;
@@ -61,12 +63,13 @@ public class BloodService {
 	private final int maxReminders;
 	private final long reminderIntervalSeconds;
 
-	BloodService(BloodRequestRepository requests, DonorResponseRepository responses, DonorRepository donors, MatchingStrategy matching, CurrentUser current,
+	BloodService(BloodRequestRepository requests, DonorResponseRepository responses, DonorRepository donors, HospitalRepository hospitals, MatchingStrategy matching, CurrentUser current,
 			NotificationService notifications, AuditService audit, @Value("${app.blood.recovery-period-days}") int recoveryDays,
 			@Value("${app.blood.reminder.max-count}") int maxReminders, @Value("${app.blood.reminder.window-minutes}") int windowMinutes) {
 		this.requests = requests;
 		this.responses = responses;
 		this.donors = donors;
+		this.hospitals = hospitals;
 		this.matching = matching;
 		this.current = current;
 		this.notifications = notifications;
@@ -79,16 +82,30 @@ public class BloodService {
 	@Transactional(readOnly = true)
 	public List<BloodRequestDto> list() {
 		User u = current.get();
-		var list = u.getRole() == Role.HOSPITAL_ADMIN ? requests.findAllByOrderByCreatedAtDesc() : requests.findByRequesterIdOrderByCreatedAtDesc(u.getId());
+		var list = u instanceof HospitalAdmin admin ? requests.findByHospitalIdOrderByCreatedAtDesc(admin.getHospitalId()) : requests.findByRequesterIdOrderByCreatedAtDesc(u.getId());
 		return list.stream().map(BloodRequestDto::of).toList();
 	}
 
 	@Transactional
 	public BloodRequestDto create(NewBloodRequest b) {
 		User u = current.get();
-		String name = u.getRole() == Role.HOSPITAL_ADMIN ? u.getName() + " (admin)" : u.getName();
+		String hospitalId = null;
+		String hospitalName = b.hospital().trim();
+		String area = b.area().trim();
+		String name = u.getName();
+		if (u instanceof HospitalAdmin admin) {
+			var hospital = hospitals.findById(admin.getHospitalId()).orElseThrow(ApiException::notFound);
+			hospitalId = hospital.getId();
+			hospitalName = hospital.getName();
+			area = hospital.getArea();
+			name += " (admin)";
+		} else {
+			var matches = hospitals.findByNameIgnoreCase(hospitalName);
+			if (matches.size() == 1) hospitalId = matches.get(0).getId();
+		}
 		Instant now = Instant.now();
-		BloodRequest req = requests.save(new BloodRequest(u.getId(), name, b.bloodGroup(), b.units(), b.hospital().trim(), b.area().trim(), b.urgent(), now));
+		BloodRequest req = requests.save(new BloodRequest(u.getId(), name, b.bloodGroup(), b.units(), hospitalName, area, b.urgent(), now)
+			.atHospital(hospitalId));
 		var matched = matching.match(req).stream().filter(d -> !d.getId().equals(u.getId())).toList();
 		String text = (req.isUrgent() ? "Urgent: " : "") + req.getBloodGroup().label() + " blood needed at " + req.getHospital() + ".";
 		matched.forEach(d -> {
@@ -103,15 +120,18 @@ public class BloodService {
 	public BloodRequestDto cancel(String id) {
 		User u = current.get();
 		BloodRequest r = requests.findById(id).orElseThrow(ApiException::notFound);
-		if (u.getRole() != Role.HOSPITAL_ADMIN && !r.getRequesterId().equals(u.getId())) throw ApiException.forbidden();
+		if (u instanceof HospitalAdmin admin) {
+			if (!admin.getHospitalId().equals(r.getHospitalId())) throw ApiException.notFound();
+		} else if (!r.getRequesterId().equals(u.getId())) throw ApiException.forbidden();
 		r.cancel();
 		return BloodRequestDto.of(r);
 	}
 
 	@Transactional
 	public BloodRequestDto confirmDonation(String id) {
-		User admin = current.get();
+		HospitalAdmin admin = current.as(HospitalAdmin.class);
 		BloodRequest r = requests.lockById(id).orElseThrow(ApiException::notFound);
+		if (!admin.getHospitalId().equals(r.getHospitalId())) throw ApiException.notFound();
 		r.fulfil();
 		Instant now = Instant.now();
 		responses.findByRequestIdAndResponse(r.getId(), DonorResponse.Answer.ACCEPTED).forEach(a -> donors.findById(a.getDonorId()).ifPresent(d -> {

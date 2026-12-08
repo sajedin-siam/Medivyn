@@ -142,9 +142,9 @@ public class AdminService {
 		for (var s : Referral.Status.values()) refs.put(s, 0L);
 		referrals.findByHospitalIdOrderByCreatedAtDesc(admin.getHospitalId()).forEach(r -> refs.merge(r.getStatus(), 1L, Long::sum));
 
-		var all = bills.findAll();
+		var all = bills.findByHospitalIdOrderByCreatedAtDesc(admin.getHospitalId());
 		return new Summary(thisMonth, sum(all, Bill.Status.PAID), sum(all, Bill.Status.UNPAID), doctors.countByStatus(Doctor.Status.PENDING),
-			refs, bloodRequests.countByStatus(BloodRequest.Status.OPEN), weeks);
+			refs, bloodRequests.countByHospitalIdAndStatus(admin.getHospitalId(), BloodRequest.Status.OPEN), weeks);
 	}
 
 	private static BigDecimal sum(List<Bill> bills, Bill.Status status) {

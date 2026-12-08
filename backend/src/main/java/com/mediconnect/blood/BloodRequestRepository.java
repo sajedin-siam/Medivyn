@@ -9,13 +9,13 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface BloodRequestRepository extends JpaRepository<BloodRequest, String> {
 
-	List<BloodRequest> findAllByOrderByCreatedAtDesc();
+	List<BloodRequest> findByHospitalIdOrderByCreatedAtDesc(String hospitalId);
 
 	List<BloodRequest> findByRequesterIdOrderByCreatedAtDesc(String requesterId);
 
 	List<BloodRequest> findByStatus(BloodRequest.Status status);
 
-	long countByStatus(BloodRequest.Status status);
+	long countByHospitalIdAndStatus(String hospitalId, BloodRequest.Status status);
 
 	/** Two donors accepting at once must both be counted. */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)

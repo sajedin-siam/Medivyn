@@ -5,7 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface BillRepository extends JpaRepository<Bill, String> {
 
-	List<Bill> findAllByOrderByCreatedAtDesc();
+	List<Bill> findByHospitalIdOrderByCreatedAtDesc(String hospitalId);
 
 	List<Bill> findByPatientIdOrderByCreatedAtDesc(String patientId);
 }

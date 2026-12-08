@@ -118,6 +118,18 @@ class ApiBusinessRulesTest {
 	}
 
 	@Test
+	void hospitalAdminListsOnlyTheirHospitalBillsAndBloodRequests() throws Exception {
+		users.save(new com.mediconnect.account.HospitalAdmin("a2", "Second Admin", "second-admin@example.test", "h2"));
+		var second = as("a2", Role.HOSPITAL_ADMIN);
+		mvc.perform(get("/bills").with(second)).andExpect(status().isOk())
+			.andExpect(jsonPath("$.length()", is(0)));
+		mvc.perform(get("/blood-requests").with(second)).andExpect(status().isOk())
+			.andExpect(jsonPath("$.length()", is(0)));
+		mvc.perform(get("/admin/summary").with(second)).andExpect(status().isOk())
+			.andExpect(jsonPath("$.openBloodRequests", is(0)));
+	}
+
+	@Test
 	void buildsTheAdminSummaryFromTheStoredData() throws Exception {
 		mvc.perform(get("/admin/summary").with(ADMIN)).andExpect(status().isOk())
 			.andExpect(jsonPath("$.revenuePaid", is(1000.0)))

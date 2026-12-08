@@ -21,6 +21,7 @@ public class BloodRequest extends BaseEntity {
 	private BloodGroup bloodGroup;
 	private int units;
 	private String hospital;
+	private String hospitalId;
 	private String area;
 	private boolean urgent;
 	@Enumerated(EnumType.STRING)
@@ -96,6 +97,15 @@ public class BloodRequest extends BaseEntity {
 
 	public int getUnits() {
 		return units;
+	}
+
+	public BloodRequest atHospital(String hospitalId) {
+		this.hospitalId = hospitalId;
+		return this;
+	}
+
+	public String getHospitalId() {
+		return hospitalId;
 	}
 
 	public String getHospital() {

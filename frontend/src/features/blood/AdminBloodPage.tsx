@@ -3,7 +3,7 @@ import { Droplet } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
-import type { BloodRequest } from '../../api/types'
+import type { BloodRequest, Hospital } from '../../api/types'
 import { EmptyState, PageHeader, QueryState } from '../../components/common'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
@@ -13,6 +13,7 @@ import { BloodRequestDialog } from './BloodRequestDialog'
 
 export function AdminBloodPage() {
   const { t } = useTranslation()
+  const hospital = useQuery({ queryKey: ['hospital'], queryFn: () => api.get<Hospital>('/admin/hospital') })
   const [open, setOpen] = useState(false)
   const reqs = useQuery({ queryKey: ['blood-requests'], queryFn: () => api.get<BloodRequest[]>('/blood-requests'), refetchInterval: 20_000 })
   const confirmDonation = useAction((id: string) => api.post(`/admin/blood-requests/${id}/confirm-donation`), {
@@ -23,7 +24,7 @@ export function AdminBloodPage() {
   return (
     <>
       <PageHeader title="Blood requests" description="Post requests for the hospital and confirm completed donations."
-        action={<Button variant="danger" onClick={() => setOpen(true)}><Droplet className="size-4" /> Request blood</Button>} />
+        action={<Button variant="danger" disabled={!hospital.data} onClick={() => setOpen(true)}><Droplet className="size-4" /> Request blood</Button>} />
       <QueryState query={reqs}>
         {(list) => list.length ? (
           <div className="space-y-4">
@@ -38,7 +39,7 @@ export function AdminBloodPage() {
           </div>
         ) : <Card><EmptyState icon={Droplet} title="No blood requests" /></Card>}
       </QueryState>
-      <BloodRequestDialog open={open} onClose={() => setOpen(false)} defaultHospital="MediConnect General Hospital" />
+      {hospital.data && <BloodRequestDialog key={hospital.data.id} open={open} onClose={() => setOpen(false)} hospital={hospital.data} />}
     </>
   )
 }
