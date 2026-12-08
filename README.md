@@ -35,7 +35,7 @@ MediConnect is a web and mobile platform that manages the daily work of a hospit
 - **finds nearby blood donors quickly** while keeping every donor's location private, and
 - **supports mental wellbeing** with a private journal, mood trends and an AI chatbot.
 
-> **Current state of this repository:** it holds the **web frontend** (React, in `frontend/`), a static landing page and the **Spring Boot backend** (a modular monolith in `backend/`), with Docker Compose for PostgreSQL and Keycloak. The frontend also runs on its own in **mock mode**, where an in-browser fake API with the same demo data stands in for the backend. Not built yet: Kafka, Temporal, Redis, real SSLCommerz/bKash checkout, push notifications and HL7 FHIR exchange. Reports go to local disk or an S3-compatible bucket, notifications can also go by email and SMS, and donors are matched by distance from the hospital. Payments run as an instant sandbox behind their interface. The AI features use Google Gemini when a key is set, and sample answers otherwise. The SRS document is not committed yet.
+> **Current state of this repository:** it holds the **web frontend** (React, in `frontend/`), a static landing page and the **Spring Boot backend** (a modular monolith in `backend/`), with Docker Compose for PostgreSQL and Keycloak. The frontend also runs on its own in **mock mode**, where an in-browser fake API with the same demo data stands in for the backend. Not built yet: Kafka, Temporal, Redis, real SSLCommerz/bKash checkout, push notifications and HL7 FHIR exchange. Reports go to local disk or an S3-compatible bucket, notifications can also go by email and SMS, and donors are matched by distance from the hospital. Live billing uses cash at the counter. Card and bKash are simulated in browser demo mode. The AI features use Google Gemini when a key is set, and sample answers otherwise. The SRS document is not committed yet.
 
 ---
 
@@ -74,8 +74,8 @@ MediConnect is a web and mobile platform that manages the daily work of a hospit
 
 ### Billing and payments
 - Hospital admins create bills for appointments
-- Patients view and pay bills (cash, card through SSLCommerz, mobile payment through bKash)
-- Card and bKash bills are marked paid only when the payment gateway confirms; cash bills stay unpaid until staff mark them paid at the counter
+- Patients view bills and can pay at the hospital counter
+- Cash bills stay unpaid until staff mark them paid at the counter
 - New payment methods plug in through a common `PaymentMethod` interface
 
 ### Medical reports

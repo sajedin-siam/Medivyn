@@ -16,7 +16,7 @@
 
 Also listed at the top of the README.
 
-- **Payments:** card and bKash mark a bill paid instantly, as a sandbox; there's no real SSLCommerz or bKash checkout yet. Cash still waits for staff to mark it paid.
+- **Payments:** card and bKash are simulated in the browser demo. Live bills stay unpaid until staff record cash at the counter.
 - **AI privacy:** chat messages have the patient's name, emails and phone or ID numbers replaced before they go to Google (`ai/Redactor`), but uploaded report files still go as they are, since a PDF or photo needs OCR to redact.
 - **Infrastructure:** no Kafka, Temporal, Redis, push notifications or HL7 FHIR.
 - **Notifications:** email and SMS are sent straight from the request on a background thread, so a message is lost if sending fails or the app stops first (no outbox or retry). SMS sends a generic JSON request; adapt `SmsChannel.request()` to the gateway you sign up with.

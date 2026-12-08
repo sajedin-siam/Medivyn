@@ -90,7 +90,9 @@ public class BillingService {
 		Bill bill = bills.findById(id).orElseThrow(ApiException::notFound);
 		if (!bill.getPatientId().equals(patient.getId())) throw ApiException.forbidden();
 		if (bill.isPaid()) throw ApiException.conflict("This bill is already paid");
-		String redirect = methods.get(type).pay(bill);
+		PaymentMethod method = methods.get(type);
+		if (method == null) throw ApiException.badRequest("Pay this bill at the hospital counter");
+		String redirect = method.pay(bill);
 		if (bill.isPaid()) audit.record(patient.getName(), "Paid bill", bill.getDescription());
 		return new PayResult(BillDto.of(bill), redirect);
 	}

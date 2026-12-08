@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Banknote, CreditCard, Receipt, Smartphone } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { api } from '../../api/client'
+import { API_MODE, api } from '../../api/client'
 import type { Bill, PaymentMethod } from '../../api/types'
 import { EmptyState, PageHeader, QueryState, StatCard, StatusBadge } from '../../components/common'
 import { Button } from '../../components/ui/button'
@@ -20,7 +20,7 @@ const METHODS = [
 
 function PayDialog({ bill, onClose }: { bill: Bill | null; onClose: () => void }) {
   const { t } = useTranslation()
-  const [method, setMethod] = useState<PaymentMethod>('MOBILE')
+  const [method, setMethod] = useState<PaymentMethod>(API_MODE === 'live' ? 'CASH' : 'MOBILE')
   const pay = useAction(
     () => api.post<Bill & { redirectUrl?: string }>(`/bills/${bill!.id}/pay`, { method }),
     {
@@ -40,7 +40,7 @@ function PayDialog({ bill, onClose }: { bill: Bill | null; onClose: () => void }
           </div>
           <fieldset className="space-y-2">
             <legend className="mb-2 text-sm font-medium text-neutral-700">{t('Payment method')}</legend>
-            {METHODS.map((m) => (
+            {METHODS.filter((m) => API_MODE === 'mock' || m.value === 'CASH').map((m) => (
               <label key={m.value} className={cn('flex cursor-pointer items-start gap-3 rounded-lg border p-3', method === m.value ? 'border-brand-600 bg-brand-50' : 'border-neutral-200')}>
                 <input type="radio" name="method" className="mt-1 accent-brand-700" checked={method === m.value} onChange={() => setMethod(m.value)} />
                 <m.icon className="mt-0.5 size-5 text-neutral-600" aria-hidden />

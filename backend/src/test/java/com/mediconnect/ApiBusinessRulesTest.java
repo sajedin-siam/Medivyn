@@ -201,9 +201,13 @@ class ApiBusinessRulesTest {
 	}
 
 	@Test
-	void cardPaymentMarksTheBillPaidAndReturnsItFlat() throws Exception {
-		mvc.perform(json(post("/bills/b2/pay"), "{\"method\":\"CARD\"}").with(PATIENT))
-			.andExpect(jsonPath("$.status", is("PAID"))).andExpect(jsonPath("$.id", is("b2"))).andExpect(jsonPath("$.paidWith", is("CARD")));
+	void onlineSandboxMethodsCannotSettleLiveBills() throws Exception {
+		for (String method : List.of("CARD", "MOBILE")) {
+			mvc.perform(json(post("/bills/b2/pay"), "{\"method\":\"" + method + "\"}").with(PATIENT))
+				.andExpect(status().isBadRequest());
+		}
+		mvc.perform(get("/bills").with(PATIENT))
+			.andExpect(jsonPath("$[?(@.id=='b2')].status", hasItem("UNPAID")));
 	}
 
 	@Test
