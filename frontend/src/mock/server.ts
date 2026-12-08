@@ -373,7 +373,13 @@ const routes: [string, string, Handler][] = [
   }],
 
   // Notifications
-  ['GET', '/notifications', () => db.notifications[user().id] ?? []],
+  ['GET', '/notifications', (_p, _b, q) => {
+    const all = db.notifications[user().id] ?? []
+    const page = Number(q.get('page') ?? 0)
+    if (!Number.isInteger(page) || page < 0) fail(400, 'Invalid notification page')
+    const end = (page + 1) * 50
+    return { items: all.slice(end - 50, end), unreadCount: all.filter((n) => !n.read).length, hasMore: end < all.length }
+  }],
   ['POST', '/notifications/read-all', () => { (db.notifications[user().id] ?? []).forEach((n) => (n.read = true)) }],
 
   // Administration

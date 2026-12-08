@@ -26,6 +26,7 @@ import com.mediconnect.account.Role;
 import com.mediconnect.account.UserRepository;
 import com.mediconnect.config.DemoData;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
@@ -58,6 +59,8 @@ class ApiBusinessRulesTest {
 	DemoData demo;
 	@Autowired
 	UserRepository users;
+	@Autowired
+	com.mediconnect.notification.NotificationRepository notificationRepository;
 	@MockitoBean
 	KeycloakAdmin keycloak;
 
@@ -194,6 +197,22 @@ class ApiBusinessRulesTest {
 		mvc.perform(post("/appointments/ap1/cancel").with(OTHER_PATIENT)).andExpect(status().isForbidden());
 		mvc.perform(json(put("/journal/j1"), "{\"sharedWith\":[]}").with(OTHER_PATIENT)).andExpect(status().isNotFound());
 		mvc.perform(json(post("/bills/b2/pay"), "{\"method\":\"CARD\"}")).andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void notificationsPageShowsGlobalUnreadCountAndKeepsOlderAlertsReachable() throws Exception {
+		for (int i = 0; i < 52; i++) {
+			notificationRepository.save(new com.mediconnect.notification.Notification("p1", "New notice", Instant.now(), false));
+		}
+		mvc.perform(get("/notifications").with(PATIENT))
+			.andExpect(jsonPath("$.items.length()", is(50)))
+			.andExpect(jsonPath("$.unreadCount", is(53)))
+			.andExpect(jsonPath("$.hasMore", is(true)));
+		mvc.perform(get("/notifications").param("page", "1").with(PATIENT))
+			.andExpect(jsonPath("$.items.length()", is(4)))
+			.andExpect(jsonPath("$.hasMore", is(false)));
+		mvc.perform(post("/notifications/read-all").with(PATIENT)).andExpect(status().isOk());
+		mvc.perform(get("/notifications").with(PATIENT)).andExpect(jsonPath("$.unreadCount", is(0)));
 	}
 
 	@Test

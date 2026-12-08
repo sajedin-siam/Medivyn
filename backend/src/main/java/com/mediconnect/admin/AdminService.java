@@ -18,9 +18,7 @@ import com.mediconnect.common.ApiException;
 import com.mediconnect.referral.Referral;
 import com.mediconnect.referral.ReferralRepository;
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.time.LocalDate;
-import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.EnumMap;
@@ -125,29 +123,27 @@ public class AdminService {
 	@Transactional(readOnly = true)
 	public Summary summary() {
 		HospitalAdmin admin = current.as(HospitalAdmin.class);
-		var appts = appointments.findByStatusNot(Appointment.Status.CANCELLED);
 		LocalDate today = LocalDate.now(zone);
-		YearMonth month = YearMonth.from(today);
-		long thisMonth = appts.stream().filter(a -> YearMonth.from(a.getDateTime().atZone(zone)).equals(month)).count();
+		LocalDate monthStart = today.withDayOfMonth(1);
+		long thisMonth = countAppointments(monthStart, monthStart.plusMonths(1));
 
 		// four 7-day buckets: the three weeks before today, then today and the six days after it
 		var weeks = IntStream.of(-21, -14, -7, 0).mapToObj(offset -> {
-			Instant from = today.plusDays(offset).atStartOfDay(zone).toInstant();
-			Instant to = today.plusDays(offset + 7).atStartOfDay(zone).toInstant();
-			long n = appts.stream().filter(a -> !a.getDateTime().isBefore(from) && a.getDateTime().isBefore(to)).count();
-			return new WeekCount(offset == 0 ? "This week" : today.plusDays(offset).format(WEEK_LABEL), n);
+			LocalDate start = today.plusDays(offset);
+			return new WeekCount(offset == 0 ? "This week" : start.format(WEEK_LABEL), countAppointments(start, start.plusDays(7)));
 		}).toList();
 
 		Map<Referral.Status, Long> refs = new EnumMap<>(Referral.Status.class);
 		for (var s : Referral.Status.values()) refs.put(s, 0L);
-		referrals.findByHospitalIdOrderByCreatedAtDesc(admin.getHospitalId()).forEach(r -> refs.merge(r.getStatus(), 1L, Long::sum));
-
-		var all = bills.findByHospitalIdOrderByCreatedAtDesc(admin.getHospitalId());
-		return new Summary(thisMonth, sum(all, Bill.Status.PAID), sum(all, Bill.Status.UNPAID), doctors.countByStatus(Doctor.Status.PENDING),
-			refs, bloodRequests.countByHospitalIdAndStatus(admin.getHospitalId(), BloodRequest.Status.OPEN), weeks);
+		String hospitalId = admin.getHospitalId();
+		referrals.countByHospitalGroupedByStatus(hospitalId).forEach(r -> refs.put(r.getStatus(), r.getTotal()));
+		return new Summary(thisMonth, bills.totalAtHospital(hospitalId, Bill.Status.PAID),
+			bills.totalAtHospital(hospitalId, Bill.Status.UNPAID), doctors.countByStatus(Doctor.Status.PENDING),
+			refs, bloodRequests.countByHospitalIdAndStatus(hospitalId, BloodRequest.Status.OPEN), weeks);
 	}
 
-	private static BigDecimal sum(List<Bill> bills, Bill.Status status) {
-		return bills.stream().filter(b -> b.getStatus() == status).map(Bill::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+	private long countAppointments(LocalDate from, LocalDate to) {
+		return appointments.countByStatusNotAndDateTimeGreaterThanEqualAndDateTimeLessThan(Appointment.Status.CANCELLED,
+			from.atStartOfDay(zone).toInstant(), to.atStartOfDay(zone).toInstant());
 	}
 }

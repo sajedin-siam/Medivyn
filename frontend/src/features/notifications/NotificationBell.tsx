@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Bell } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -10,14 +10,24 @@ import { formatDateTime } from '../../lib/format'
 export function NotificationBell() {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
+  const [page, setPage] = useState(0)
   const ref = useRef<HTMLDivElement>(null)
   // shortcut: polls every 30 s; switch to Server-Sent Events once the backend exposes a stream
-  const q = useQuery({ queryKey: ['notifications'], queryFn: () => api.get<AppNotification[]>('/notifications'), refetchInterval: 30_000 })
+  const q = useQuery({
+    queryKey: ['notifications', page],
+    queryFn: () => api.get<{ items: AppNotification[]; unreadCount: number; hasMore: boolean }>(`/notifications?page=${page}`),
+    placeholderData: keepPreviousData,
+    refetchInterval: page === 0 ? 30_000 : false,
+  })
   const readAll = useAction(() => api.post('/notifications/read-all'), { invalidate: [['notifications']] })
-  const unread = q.data?.filter((n) => !n.read).length ?? 0
+  const unread = q.data?.unreadCount ?? 0
 
   useEffect(() => {
-    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
+    const close = (e: MouseEvent) => {
+      if (ref.current?.contains(e.target as Node)) return
+      setOpen(false)
+      setPage(0)
+    }
     document.addEventListener('click', close)
     return () => document.removeEventListener('click', close)
   }, [])
@@ -25,7 +35,7 @@ export function NotificationBell() {
   return (
     <div ref={ref} className="relative">
       <button
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => { setPage(0); setOpen((o) => !o) }}
         aria-expanded={open}
         aria-label={`${t('common.notifications')}${unread ? ` (${t('{{count}} unread', { count: unread })})` : ''}`}
         className="relative rounded-lg p-2 text-neutral-600 hover:bg-neutral-100"
@@ -40,13 +50,17 @@ export function NotificationBell() {
             {unread > 0 && <button className="text-xs font-medium text-brand-700 hover:underline" onClick={() => readAll.mutate(undefined)}>{t('common.markAllRead')}</button>}
           </div>
           <ul className="max-h-96 overflow-y-auto">
-            {q.data?.length ? q.data.map((n) => (
+            {q.data?.items.length ? q.data.items.map((n) => (
               <li key={n.id} className={`border-b border-neutral-50 px-4 py-3 text-sm ${n.read ? 'text-neutral-500' : 'bg-brand-50/50 text-neutral-900'}`}>
                 <p>{t(n.text)}</p>
                 <p className="mt-1 text-xs text-neutral-500">{formatDateTime(n.createdAt)}</p>
               </li>
-            )) : <li className="px-4 py-6 text-center text-sm text-neutral-500">{t('common.noNotifications')}</li>}
+            )) : <li className="px-4 py-6 text-center text-sm text-neutral-500">{t(q.isError ? 'Could not load notifications.' : q.isPending ? 'Loading…' : 'common.noNotifications')}</li>}
           </ul>
+          {(page > 0 || q.data?.hasMore) && <div className="flex justify-between border-t border-neutral-100 px-4 py-2 text-xs">
+            <button className="text-brand-700 disabled:opacity-40" disabled={page === 0 || q.isPlaceholderData} onClick={() => setPage((p) => p - 1)}>{t('Newer')}</button>
+            <button className="text-brand-700 disabled:opacity-40" disabled={!q.data?.hasMore || q.isPlaceholderData} onClick={() => setPage((p) => p + 1)}>{t('Older')}</button>
+          </div>}
         </div>
       )}
     </div>

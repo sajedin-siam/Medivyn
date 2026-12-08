@@ -16,4 +16,12 @@ public interface ReferralRepository extends JpaRepository<Referral, String> {
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select r from Referral r where r.id = :id")
 	Optional<Referral> lockById(String id);
+
+	interface StatusCount {
+		Referral.Status getStatus();
+		long getTotal();
+	}
+
+	@Query("select r.status as status, count(r) as total from Referral r where r.hospitalId = :hospitalId group by r.status")
+	List<StatusCount> countByHospitalGroupedByStatus(String hospitalId);
 }

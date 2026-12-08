@@ -26,10 +26,6 @@ public class Notification extends BaseEntity {
 		this.read = read;
 	}
 
-	public void markRead() {
-		read = true;
-	}
-
 	public String getUserId() {
 		return userId;
 	}

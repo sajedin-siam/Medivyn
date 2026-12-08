@@ -32,5 +32,5 @@ public interface AppointmentRepository extends JpaRepository<Appointment, String
 
 	long countByDoctorIdAndStatus(String doctorId, Appointment.Status status);
 
-	List<Appointment> findByStatusNot(Appointment.Status status);
+	long countByStatusNotAndDateTimeGreaterThanEqualAndDateTimeLessThan(Appointment.Status status, Instant from, Instant to);
 }
