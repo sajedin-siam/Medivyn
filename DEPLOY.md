@@ -121,7 +121,7 @@ Add this line (backs up at 03:00 every night and keeps 14 days in `~/backups`):
 0 3 * * * /home/ubuntu/Medivyn/deploy/backup.sh >> /home/ubuntu/backup.log 2>&1
 ```
 
-A backup on the same server is lost with the server, so copy them off now and then from your own computer:
+A backup on the same server is lost with the server, so copy them off from your own computer. Keep the original `REPORTS_ENCRYPTION_KEY` in separate secure storage and use it on the restored server:
 
 ```bash
 scp -i ~/Downloads/ssh-key-*.key -r ubuntu@129.154.20.31:backups ./mediconnect-backups
@@ -146,15 +146,16 @@ Stop what uses the database, load the backup (it replaces both the app's and Key
 Two errors about the role `mediconnect` are expected and harmless.
 
 ```bash
+backup=~/backups/backup-YYYY-MM-DDTHHMMSSZ-XXXXXXXX
 docker compose stop backend keycloak
-gunzip -c ~/backups/db-2026-12-03.sql.gz | docker compose exec -T db psql -q -U mediconnect -d postgres
+gunzip -c "$backup/db.sql.gz" | docker compose exec -T db psql -q -U mediconnect -d postgres
 docker compose start keycloak backend
 ```
 
 To restore the uploaded report files too (with the backend running):
 
 ```bash
-docker compose exec -T backend tar xzf - -C /data < ~/backups/reports-2026-12-03.tar.gz
+docker compose exec -T backend tar xzf - -C /data < "$backup/reports.tar.gz"
 ```
 
 ## Things to know
