@@ -82,7 +82,7 @@ services:
       - key: JAVA_OPTS_KC_HEAP
         value: -Xms64m -Xmx192m
       - key: JAVA_OPTS_APPEND
-        value: -XX:+UseSerialGC -XX:ActiveProcessorCount=2 -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=64m -XX:MaxDirectMemorySize=64m
+        value: -XX:-UseG1GC -XX:+UseSerialGC -XX:ActiveProcessorCount=2 -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=64m -XX:MaxDirectMemorySize=64m
 databases:
   - name: medivyn-demo-db
     databaseName: mediconnect
