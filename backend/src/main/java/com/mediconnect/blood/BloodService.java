@@ -25,10 +25,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class BloodService {
 
 	public record BloodRequestDto(String id, String requesterId, String requesterName, BloodGroup bloodGroup, int units, String hospital, String area,
-			boolean urgent, BloodRequest.Status status, int notifiedDonors, int acceptedDonors, int remindersSent, Instant createdAt) {
+			boolean urgent, BloodRequest.Status status, int notifiedDonors, int acceptedDonors, int remindersSent, int receivedUnits, Instant createdAt) {
 		static BloodRequestDto of(BloodRequest r) {
 			return new BloodRequestDto(r.getId(), r.getRequesterId(), r.getRequesterName(), r.getBloodGroup(), r.getUnits(), r.getHospital(), r.getArea(),
-				r.isUrgent(), r.getStatus(), r.getNotifiedDonors(), r.getAcceptedDonors(), r.getRemindersSent(), r.getCreatedAt());
+				r.isUrgent(), r.getStatus(), r.getNotifiedDonors(), r.getAcceptedDonors(), r.getRemindersSent(), r.getReceivedUnits(), r.getCreatedAt());
 		}
 	}
 
@@ -127,18 +127,36 @@ public class BloodService {
 		return BloodRequestDto.of(r);
 	}
 
+	public record DonationCandidate(String responseId, String donorName) {
+	}
+
+	@Transactional(readOnly = true)
+	public List<DonationCandidate> candidates(String id) {
+		HospitalAdmin admin = current.as(HospitalAdmin.class);
+		BloodRequest r = requests.findById(id).orElseThrow(ApiException::notFound);
+		if (!admin.getHospitalId().equals(r.getHospitalId())) throw ApiException.notFound();
+		if (!r.isOpen()) return List.of();
+		return responses.findByRequestIdAndResponse(id, DonorResponse.Answer.ACCEPTED).stream()
+			.filter(a -> !a.hasDonated())
+			.flatMap(a -> donors.findById(a.getDonorId()).filter(d -> !d.inRecovery(Instant.now()))
+				.map(d -> new DonationCandidate(a.getId(), d.getName())).stream())
+			.toList();
+	}
+
 	@Transactional
-	public BloodRequestDto confirmDonation(String id) {
+	public BloodRequestDto confirmDonation(String id, String responseId, int units) {
 		HospitalAdmin admin = current.as(HospitalAdmin.class);
 		BloodRequest r = requests.lockById(id).orElseThrow(ApiException::notFound);
 		if (!admin.getHospitalId().equals(r.getHospitalId())) throw ApiException.notFound();
-		r.fulfil();
+		DonorResponse response = responses.findById(responseId).filter(a -> id.equals(a.getRequestId())).orElseThrow(ApiException::notFound);
+		Donor donor = donors.lockById(response.getDonorId()).orElseThrow(ApiException::notFound);
 		Instant now = Instant.now();
-		responses.findByRequestIdAndResponse(r.getId(), DonorResponse.Answer.ACCEPTED).forEach(a -> donors.findById(a.getDonorId()).ifPresent(d -> {
-			d.recordDonation(now, recoveryDays);
-			notifications.notify(d.getId(), "Thank you for donating! You are inactive until your recovery period ends.");
-		}));
-		audit.record(admin.getName(), "Confirmed donation", r.getBloodGroup().label() + " request at " + r.getHospital());
+		if (donor.inRecovery(now)) throw ApiException.conflict("This donor is already in recovery");
+		r.receive(units);
+		response.confirmDonation(units);
+		donor.recordDonation(now, recoveryDays);
+		notifications.notify(donor.getId(), "Thank you for donating! You are inactive until your recovery period ends.");
+		audit.record(admin.getName(), "Confirmed donation", units + " units for " + r.getBloodGroup().label() + " request " + r.getId());
 		return BloodRequestDto.of(r);
 	}
 

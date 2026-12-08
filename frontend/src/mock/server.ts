@@ -263,16 +263,28 @@ const routes: [string, string, Handler][] = [
     r.status = 'CANCELLED'
     return r
   }],
-  ['POST', '/admin/blood-requests/:id/confirm-donation', (p) => {
+  ['GET', '/admin/blood-requests/:id/donors', (p) => {
     requireRole('HOSPITAL_ADMIN')
     const r = db.bloodRequests.find((x) => x.id === p.id) ?? fail(404, 'Not found')
-    if (r.acceptedDonors === 0) fail(409, 'No donor has accepted this request yet')
-    r.status = 'FULFILLED'
-    if (db.donorAlerts.some((a) => a.requestId === r.id && a.response === 'ACCEPTED')) {
-      const until = new Date(); until.setDate(until.getDate() + 90)
-      Object.assign(db.donorProfile, { active: false, lastDonation: now(), eligibleFrom: until.toISOString() })
-      notify('n1', 'Thank you for donating! You are inactive until your recovery period ends.')
-    }
+    if (r.status !== 'OPEN' || (db.donorProfile.eligibleFrom && new Date(db.donorProfile.eligibleFrom) > new Date())) return []
+    return db.donorAlerts.filter((a) => a.requestId === r.id && a.response === 'ACCEPTED' && !a.unitsDonated)
+      .map((a) => ({ responseId: a.id, donorName: db.users.find((u) => u.id === 'n1')?.name ?? 'Donor' }))
+  }],
+  ['POST', '/admin/blood-requests/:id/confirm-donation', (p, b: { responseId: string; units: number }) => {
+    requireRole('HOSPITAL_ADMIN')
+    const r = db.bloodRequests.find((x) => x.id === p.id) ?? fail(404, 'Not found')
+    const alert = db.donorAlerts.find((a) => a.id === b?.responseId && a.requestId === r.id) ?? fail(404, 'Not found')
+    if (r.status !== 'OPEN') fail(409, 'This request is no longer open')
+    if (alert.response !== 'ACCEPTED' || alert.unitsDonated || (db.donorProfile.eligibleFrom && new Date(db.donorProfile.eligibleFrom) > new Date()))
+      fail(409, 'This donor has no outstanding acceptance')
+    const received = (r.receivedUnits ?? 0) + b.units
+    if (!Number.isInteger(b.units) || b.units < 1 || received > r.units) fail(400, 'Enter the number of units received, up to the number still needed')
+    alert.unitsDonated = b.units
+    r.receivedUnits = received
+    if (received === r.units) r.status = 'FULFILLED'
+    const until = new Date(); until.setDate(until.getDate() + 90)
+    Object.assign(db.donorProfile, { active: false, lastDonation: now(), eligibleFrom: until.toISOString() })
+    notify('n1', 'Thank you for donating! You are inactive until your recovery period ends.')
     audit('Confirmed donation', `${r.bloodGroup} request ${r.id}`)
     return r
   }],

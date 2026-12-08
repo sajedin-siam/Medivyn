@@ -235,7 +235,8 @@ class ApiBusinessRulesTest {
 	@Test
 	void putsTheDonorInTheRecoveryPeriodAfterAConfirmedDonation() throws Exception {
 		mvc.perform(json(post("/donor/alerts/da1/respond"), "{\"response\":\"ACCEPTED\"}").with(DONOR)).andExpect(status().isOk());
-		mvc.perform(post("/admin/blood-requests/br1/confirm-donation").with(ADMIN)).andExpect(jsonPath("$.status", is("FULFILLED")));
+		mvc.perform(json(post("/admin/blood-requests/br1/confirm-donation"), "{\"responseId\":\"da1\",\"units\":1}").with(ADMIN))
+			.andExpect(status().isOk()).andExpect(jsonPath("$.status", is("OPEN"))).andExpect(jsonPath("$.receivedUnits", is(1)));
 		mvc.perform(get("/donor/profile").with(DONOR)).andExpect(jsonPath("$.active", is(false)));
 		mvc.perform(json(patch("/donor/profile"), "{\"active\":true}").with(DONOR)).andExpect(status().isConflict());
 	}

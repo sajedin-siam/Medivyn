@@ -28,6 +28,7 @@ public class BloodRequest extends BaseEntity {
 	private Status status;
 	private int notifiedDonors;
 	private int acceptedDonors;
+	private int receivedUnits;
 	private int remindersSent;
 	private Instant createdAt;
 	private Instant lastReminderAt;
@@ -56,10 +57,16 @@ public class BloodRequest extends BaseEntity {
 		status = Status.CANCELLED;
 	}
 
-	public void fulfil() {
+	void receive(int unitsReceived) {
 		if (!isOpen()) throw ApiException.conflict("This request is no longer open");
-		if (acceptedDonors == 0) throw ApiException.conflict("No donor has accepted this request yet");
-		status = Status.FULFILLED;
+		if (unitsReceived < 1 || unitsReceived > units - receivedUnits)
+			throw ApiException.badRequest("Enter the number of units received, up to the number still needed");
+		receivedUnits += unitsReceived;
+		if (receivedUnits == units) status = Status.FULFILLED;
+	}
+
+	int getReceivedUnits() {
+		return receivedUnits;
 	}
 
 	public void donorAccepted() {

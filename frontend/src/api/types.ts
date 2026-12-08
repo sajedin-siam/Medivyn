@@ -118,6 +118,7 @@ export interface BloodRequest {
   notifiedDonors: number
   acceptedDonors: number
   remindersSent: number
+  receivedUnits?: number
   createdAt: string
 }
 
@@ -130,6 +131,7 @@ export interface DonorAlert {
   hospital: string
   area: string
   urgent: boolean
+  unitsDonated?: number
   response: 'PENDING' | 'ACCEPTED' | 'DECLINED'
   createdAt: string
 }
