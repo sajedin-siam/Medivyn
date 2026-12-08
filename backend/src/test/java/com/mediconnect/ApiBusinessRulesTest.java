@@ -197,6 +197,15 @@ class ApiBusinessRulesTest {
 	}
 
 	@Test
+	void rejectsBillDescriptionsTooLongToStore() throws Exception {
+		String bill = "{\"patientId\":\"p1\",\"amount\":100,\"description\":\"";
+		mvc.perform(json(post("/admin/bills"), bill + "a".repeat(256) + "\"}").with(ADMIN))
+			.andExpect(status().isBadRequest());
+		mvc.perform(json(post("/admin/bills"), bill + "a".repeat(255) + "\"}").with(ADMIN))
+			.andExpect(status().isOk());
+	}
+
+	@Test
 	void leavesACashBillUnpaidUntilStaffMarkItPaid() throws Exception {
 		mvc.perform(json(post("/bills/b2/pay"), "{\"method\":\"CASH\"}").with(PATIENT)).andExpect(jsonPath("$.status", is("UNPAID")));
 		mvc.perform(post("/admin/bills/b2/mark-paid").with(ADMIN)).andExpect(jsonPath("$.status", is("PAID"))).andExpect(jsonPath("$.paidWith", is("CASH")));

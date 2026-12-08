@@ -38,7 +38,7 @@ public class BillingService {
 	}
 
 	public record NewBill(@NotBlank(message = "Choose a patient") String patientId,
-			@NotBlank(message = "Describe the service") @Size(min = 3, max = 300, message = "Describe the service") String description,
+			@NotBlank(message = "Describe the service") @Size(min = 3, max = 255, message = "Use 3 to 255 characters to describe the service") String description,
 			@NotNull(message = "Enter the amount") @DecimalMin(value = "0.01", message = "Amount must be more than 0") @Digits(integer = 10, fraction = 2) BigDecimal amount) {
 	}
 
