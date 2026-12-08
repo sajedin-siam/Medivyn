@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
+import org.springframework.jdbc.core.JdbcTemplate;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
@@ -51,6 +52,28 @@ interface BlobStore {
 			}
 		}
 
+	}
+
+	/** Persistent storage for small deployments that have PostgreSQL and no report volume. */
+	@Component
+	@ConditionalOnProperty(name = "app.reports.store", havingValue = "postgres")
+	class Postgres implements BlobStore {
+
+		private final JdbcTemplate jdbc;
+
+		Postgres(JdbcTemplate jdbc) {
+			this.jdbc = jdbc;
+		}
+
+		@Override
+		public void put(String name, byte[] data) {
+			jdbc.update("insert into encrypted_report_blob (storage_key, ciphertext) values (?, ?)", name, data);
+		}
+
+		@Override
+		public byte[] get(String name) {
+			return jdbc.queryForObject("select ciphertext from encrypted_report_blob where storage_key = ?", byte[].class, name);
+		}
 	}
 
 	/** An S3 bucket, or any S3-compatible store (MinIO, Cloudflare R2) when an endpoint is set; shared by every server. */
