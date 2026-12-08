@@ -39,7 +39,7 @@ function NewReferralDialog({ open, onClose, initialPatient, preset }: {
   const [reason, setReason] = useState(preset?.reason ?? '')
 
   const appts = useQuery({ queryKey: ['appointments'], queryFn: () => api.get<Appointment[]>('/appointments'), enabled: open })
-  const patients = [...new Map(appts.data?.map((a) => [a.patientId, a.patientName])).entries()]
+  const patients = [...new Map(appts.data?.filter((a) => a.status !== 'CANCELLED').map((a) => [a.patientId, a.patientName])).entries()]
   const hospitals = useQuery({ queryKey: ['hospitals', service], queryFn: () => api.get<Hospital[]>(`/hospitals?service=${encodeURIComponent(service)}`), enabled: open && !!service })
   const send = useAction(() => api.post('/referrals', { patientId, hospitalId, service, reason }), { success: 'Referral sent', invalidate: [['referrals']], onSuccess: onClose })
 

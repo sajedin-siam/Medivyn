@@ -64,7 +64,7 @@ public class ClinicalService {
 	@Transactional(readOnly = true)
 	public List<RecordDto> patientHistory(String patientId) {
 		Doctor doc = current.as(Doctor.class);
-		if (!appointments.existsByDoctorIdAndPatientId(doc.getId(), patientId)) throw ApiException.forbidden("Not your patient");
+		if (!appointments.hasCareRelationship(doc.getId(), patientId)) throw ApiException.forbidden("Not your patient");
 		return records.findByPatientIdOrderByDateDesc(patientId).stream().map(RecordDto::of).toList();
 	}
 

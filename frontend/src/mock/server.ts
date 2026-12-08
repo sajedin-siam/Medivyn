@@ -115,7 +115,7 @@ const routes: [string, string, Handler][] = [
   }],
   ['GET', '/patients/:id/records', (p) => {
     const u = requireRole('DOCTOR')
-    if (!db.appointments.some((a) => a.doctorId === u.id && a.patientId === p.id)) fail(403, 'Not your patient')
+    if (!db.appointments.some((a) => a.doctorId === u.id && a.patientId === p.id && a.status !== 'CANCELLED')) fail(403, 'Not your patient')
     return db.records.filter((r) => r.patientId === p.id)
   }],
   ['POST', '/appointments/:id/record', (p, b) => {
@@ -203,7 +203,8 @@ const routes: [string, string, Handler][] = [
     const u = requireRole('DOCTOR')
     const h = db.hospitals.find((x) => x.id === b.hospitalId) ?? fail(404, 'Hospital not found')
     if (!h.acceptsReferrals) fail(409, `${h.name} is not accepting referrals`)
-    const patient = db.users.find((x) => x.id === b.patientId) ?? fail(404, 'Patient not found')
+    const patient = db.users.find((x) => x.id === b.patientId && x.role === 'PATIENT') ?? fail(404, 'Patient not found')
+    if (!db.appointments.some((a) => a.doctorId === u.id && a.patientId === patient.id && a.status !== 'CANCELLED')) fail(403, 'Not your patient')
     const ref: Referral = { id: id('rf'), patientId: patient.id, patientName: patient.name, fromDoctorId: u.id, fromDoctor: u.name, hospitalId: h.id, hospitalName: h.name, service: b.service, reason: b.reason, status: 'PENDING', createdAt: now() }
     db.referrals.push(ref)
     return ref

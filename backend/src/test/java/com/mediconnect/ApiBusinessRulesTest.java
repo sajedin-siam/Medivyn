@@ -218,6 +218,14 @@ class ApiBusinessRulesTest {
 	}
 
 	@Test
+	void cancelledOnlyVisitDoesNotEstablishACareRelationship() throws Exception {
+		var patient = as("p3", Role.PATIENT);
+		mvc.perform(post("/appointments/ap5/cancel").with(patient)).andExpect(status().isOk());
+		mvc.perform(get("/patients/p3/records").with(DOCTOR)).andExpect(status().isForbidden());
+		mvc.perform(get("/patients/p1/records").with(DOCTOR)).andExpect(status().isOk());
+	}
+
+	@Test
 	void matchesRecordsAndReferralsByDoctorIdNotByName() throws Exception {
 		users.save(new Doctor("d9", "Dr. Tanvir Hasan", "other@demo.test", "Cardiology", "Cardiology", "MediConnect General Hospital", BigDecimal.TEN, Doctor.Status.APPROVED));
 		var d9 = as("d9", Role.DOCTOR);

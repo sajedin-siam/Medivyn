@@ -93,7 +93,7 @@ public class ReferralService {
 		if (!h.offers(r.service())) throw ApiException.badRequest(h.getName() + " does not offer " + r.service());
 		Patient patient = users.findById(r.patientId()).filter(Patient.class::isInstance).map(Patient.class::cast)
 			.orElseThrow(() -> ApiException.notFound("Patient not found"));
-		if (!appointments.existsByDoctorIdAndPatientId(doc.getId(), patient.getId())) throw ApiException.forbidden("Not your patient");
+		if (!appointments.hasCareRelationship(doc.getId(), patient.getId())) throw ApiException.forbidden("Not your patient");
 		Referral ref = referrals.save(new Referral(patient.getId(), patient.getName(), doc.getId(), doc.getName(), h.getId(), h.getName(), r.service(), r.reason().trim(), Instant.now()));
 		users.findAdmins().stream().filter(a -> h.getId().equals(a.getHospitalId()))
 			.forEach(a -> notifications.notify(a.getId(), "New referral from " + doc.getName() + " for " + patient.getName() + " (" + r.service() + ")."));

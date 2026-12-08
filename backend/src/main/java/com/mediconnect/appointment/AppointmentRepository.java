@@ -16,6 +16,12 @@ public interface AppointmentRepository extends JpaRepository<Appointment, String
 
 	boolean existsByDoctorIdAndPatientId(String doctorId, String patientId);
 
+	boolean existsByDoctorIdAndPatientIdAndStatusNot(String doctorId, String patientId, Appointment.Status status);
+
+	default boolean hasCareRelationship(String doctorId, String patientId) {
+		return existsByDoctorIdAndPatientIdAndStatusNot(doctorId, patientId, Appointment.Status.CANCELLED);
+	}
+
 	long countByDoctorIdAndStatus(String doctorId, Appointment.Status status);
 
 	List<Appointment> findByStatusNot(Appointment.Status status);
