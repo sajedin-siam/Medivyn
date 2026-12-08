@@ -41,9 +41,7 @@
       (.frame--cta > .frame__fx) with the page's lit ground: <html data-ground="sand|sky|sage|painting">
       (system.css --ground-*), on light and dark pages alike; without data-ground the page palette
       picks one. data-fx-palette on the element wins; --hue on it changes only its accent;
-    * starts every pasted [data-ui] fragment (assets/ui/<name>/fragment.html, its names, numbers and
-      logos rewritten to the client's) and loads every [data-ui-load] one (the kit's sample text: a
-      draft only, never shipped). Each holds its
+    * starts every [data-ui] widget embedded in the landing page. Each holds its
       finished picture (system.js marks it data-ui-still, so ui.js holds it the moment its own load
       resolves) unless it, or an element around it, carries data-ui-loop (one per card group) or
       data-ui-cycles. On a phone (under 640px), on kind other (<meta name="site-kind"
@@ -470,7 +468,7 @@ async function visuals() {
   });
   const grounds = [...document.querySelectorAll('[data-fx]')];
   const glows = [...document.querySelectorAll('[data-glow]')];
-  const frags = [...document.querySelectorAll('[data-ui-load], [data-ui]')].filter(el => !el.parentElement?.closest('[data-ui-load]'));
+  const frags = [...document.querySelectorAll('[data-ui]')];
   if (!grounds.length && !frags.length && !glows.length) return;
   // only the hero's ground moves, and not when its frame holds an object (assets/objects: data-print),
   // which is then that visual's one motion and its pause button the only one in the corner. On a phone
@@ -485,12 +483,10 @@ async function visuals() {
     grounds.length || glows.length ? import(new URL('effects/fx.js', HERE).href).then(m => m.default) : null,
     import(new URL('ui/ui.js', HERE).href).then(m => m.default),
   ]);
-  const name = el => el.dataset.uiLoad || el.dataset.ui || '';
   const loops = el => !phone && !!el.closest('[data-ui-loop], [data-ui-cycles]');
   // a fragment that does not loop is held on its finished picture as soon as its own load resolves
   frags.forEach(el => { if (!loops(el)) el.setAttribute('data-ui-still', ''); });
-  const opts = el => { try { return JSON.parse(el.dataset.uiOpts || '{}'); } catch { return {}; } };
-  const run = el => (el.dataset.uiLoad ? ui.load(el, el.dataset.uiLoad, opts(el)) : ui.start(el)).catch(e => console.warn(e));
+  const run = el => ui.start(el).catch(e => console.warn(e));
 
   if (fx) lightGrounds();
   await Promise.all([
