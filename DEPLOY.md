@@ -221,4 +221,4 @@ Verify the frontend’s `/api/health` returns `ok`, sign in with the provisioned
 
 ### Free full-stack demo
 
-Use `deploy/render/free.yaml` as the Render Blueprint path for a temporary demo. It creates two free web services and one free PostgreSQL instance. The API stores encrypted reports in the application database, and Keycloak uses its own schema in the same instance. Use synthetic data. The free database expires after 30 days, the services sleep when idle, and web-service hours are shared across the Render workspace. [Render free-tier limits](https://render.com/docs/free)
+Use `deploy/render/free.yaml` as the Render Blueprint path for a temporary demo. It creates two free web services and one free PostgreSQL instance. The API stores encrypted reports in its own schema and Keycloak uses the default schema in the same instance. Set `search_path` to `medivyn` before running the application bootstrap SQL. Use synthetic data. The free database expires after 30 days, the services sleep when idle, and web-service hours are shared across the Render workspace. [Render free-tier limits](https://render.com/docs/free)
