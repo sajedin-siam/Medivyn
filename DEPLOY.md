@@ -1,5 +1,7 @@
 # Deploying MediConnect on Oracle Cloud (free)
 
+For managed hosting, see [Vercel and Render](#vercel-and-render).
+
 The whole app runs on one Oracle Cloud **Always Free** server with Docker:
 
 ```
@@ -177,3 +179,42 @@ Reports shared before the hospital access migration must be shared again. Histor
 The hospital-ownership migration leaves bills and blood requests without an unambiguous hospital out of admin views. Verify ownership before assigning those records. Patients retain access to their own records.
 
 If identity cleanup also fails during registration, the backend logs the incomplete Keycloak user ID or the staging username. Verify that the identity is incomplete and has no application account before removing it in Keycloak and asking the person to retry.
+
+## Vercel and Render
+
+Vercel serves the React app and forwards `/api` to Render. Render runs the Spring Boot API and Keycloak with separate PostgreSQL databases in Singapore. The API uses a persistent disk for encrypted uploads, and the Blueprint generates the shared Keycloak client secret and report encryption key. Review the resource costs before applying the Blueprint. [Render pricing](https://render.com/pricing)
+
+1. Connect this GitHub repository to Vercel. Set the project root to `frontend` and the production branch to `main`. Choose the final frontend origin using your project’s Vercel domain or your custom domain.
+2. Connect the same repository to Render and create a Blueprint from `render.yaml` on `main`. Set `APP_URL` to the frontend origin, including `https://` and omitting a trailing slash. Use the assigned Render URLs for the API and Keycloak. [Render Blueprints](https://render.com/docs/infrastructure-as-code)
+3. Set these environment variables in the Vercel project and deploy the production build.
+
+   | Variable | Value |
+   |---|---|
+   | `MEDIVYN_API_ORIGIN` | API origin such as `https://medivyn-api.onrender.com` |
+   | `VITE_KEYCLOAK_URL` | Keycloak realm URL such as `https://medivyn-auth.onrender.com/realms/mediconnect` |
+
+   Vercel builds the frontend in live mode. Apply the same configuration to preview deployments only if the associated Keycloak client permits their origins. For Google sign-in, configure `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` on the Keycloak service. The Google redirect address is the Keycloak origin plus `/realms/mediconnect/broker/google/endpoint`. If the production frontend origin changes after first boot, update the Keycloak client’s redirect URLs, logout redirect URLs, and web origin in the admin console.
+
+### First hospital administrator
+
+The hosted realm starts without demo users. After the API is healthy, sign into the Keycloak administration console with the bootstrap credentials from the Render service. In the `mediconnect` realm, create the first staff user with their email as their login and assign the `HOSPITAL_ADMIN` realm role. Copy the ID shown in the Keycloak user details before the user signs in to the app.
+
+Connect to **`medivyn-app-db`**, the application database, using the Render Postgres connection instructions. If you connect from your workstation, temporarily allow only its IP and remove the rule afterward. In a new deployment with no hospitals, enter the hospital and user details at the prompts.
+
+```sql
+\prompt 'Hospital name: ' hospital_name
+\prompt 'Hospital area: ' hospital_area
+\prompt 'Keycloak user ID: ' staff_id
+\prompt 'Staff email: ' staff_email
+\prompt 'Staff name: ' staff_name
+begin;
+insert into hospital (id, name, area, capacity, distance_km, accepts_referrals)
+values ('main-hospital', :'hospital_name', :'hospital_area', 'UNCONFIRMED', 0, false);
+insert into users (id, name, email, role, hospital_id)
+values (:'staff_id', :'staff_name', :'staff_email', 'HOSPITAL_ADMIN', 'main-hospital');
+commit;
+```
+
+Doctors who register are assigned to the default hospital name. If the hospital uses a different name, set `DEFAULT_HOSPITAL_NAME` on the API service to match before taking registrations.
+
+Verify the frontend’s `/api/health` returns `ok`, sign in with the provisioned admin account, then upload and download a synthetic report with a test patient account. Keep a separate secure copy of `REPORTS_ENCRYPTION_KEY` with the recovery plan for the report disk.

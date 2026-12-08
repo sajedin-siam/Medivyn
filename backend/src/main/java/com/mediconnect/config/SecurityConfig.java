@@ -28,6 +28,7 @@ public class SecurityConfig {
 			.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 			.authorizeHttpRequests(a -> a
 				.requestMatchers("/error").permitAll()
+				.requestMatchers(HttpMethod.GET, "/health").permitAll()
 				// /test/reset only exists in the "test" profile
 				.requestMatchers(HttpMethod.POST, "/accounts/register", "/test/reset").permitAll()
 				.anyRequest().authenticated())

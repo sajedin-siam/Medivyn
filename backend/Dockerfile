@@ -9,9 +9,10 @@ RUN ./mvnw -q -B -DskipTests package
 
 FROM eclipse-temurin:17-jre
 RUN useradd --system app && mkdir -p /data/reports && chown -R app /data
-USER app
 WORKDIR /app
 COPY --from=build /src/target/*.jar app.jar
+COPY --chmod=755 docker-start.sh /usr/local/bin/medivyn-api
 ENV REPORTS_DIR=/data/reports
 EXPOSE 8080
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=60", "-jar", "app.jar"]
+ENTRYPOINT ["/usr/local/bin/medivyn-api"]
+CMD ["java", "-XX:MaxRAMPercentage=60", "-jar", "app.jar"]

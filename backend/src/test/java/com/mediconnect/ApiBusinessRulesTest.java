@@ -164,6 +164,12 @@ class ApiBusinessRulesTest {
 	}
 
 	@Test
+	void deploymentHealthCheckWorksWithoutAnAccessToken() throws Exception {
+		mvc.perform(get("/health")).andExpect(status().isOk())
+			.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string("ok"));
+	}
+
+	@Test
 	void blocksOtherRolesFromAdminEndpointsAndAnonymousCallers() throws Exception {
 		mvc.perform(get("/admin/doctors").with(DONOR)).andExpect(status().isForbidden());
 		mvc.perform(get("/appointments")).andExpect(status().isUnauthorized());
