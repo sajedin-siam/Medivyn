@@ -15,9 +15,7 @@ class MockAiService implements AiService {
 
 	@Override
 	public Optional<String> summarizeReport(String fileName, String contentType, byte[] content) {
-		// images stand in for scans the service cannot read yet, so the UI's "no summary" state stays visible
-		if (!"application/pdf".equals(contentType)) return Optional.empty();
-		return Optional.of("Values are mostly within normal ranges. One marker is slightly elevated; discuss with your doctor.");
+		return Optional.empty();
 	}
 
 	@Override

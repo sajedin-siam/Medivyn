@@ -234,9 +234,9 @@ class ApiBusinessRulesTest {
 	}
 
 	@Test
-	void uploadsAReportWithASummaryAndRejectsOtherFileTypes() throws Exception {
+	void uploadsAReportWithoutInventingASummaryAndRejectsOtherFileTypes() throws Exception {
 		mvc.perform(multipart("/reports").file(new MockMultipartFile("file", "scan.pdf", "application/pdf", new byte[] {1, 2, 3})).with(PATIENT))
-			.andExpect(status().isOk()).andExpect(jsonPath("$.aiSummary", containsString("normal")));
+			.andExpect(status().isOk()).andExpect(jsonPath("$.aiSummary").doesNotExist());
 		mvc.perform(multipart("/reports").file(new MockMultipartFile("file", "x.exe", "application/octet-stream", new byte[] {1})).with(PATIENT))
 			.andExpect(status().isBadRequest());
 	}

@@ -387,7 +387,7 @@ app.blood.reminder.window-minutes=20
 app.blood.recovery-period-days=90
 ```
 
-> **AI mode:** keep `AI_MODE=mock` for development and demos so the app never depends on an external API or sends patient data out. With `AI_MODE=gemini`, report files and chat messages are sent to Google; check Google's data terms first (on the free tier Google may use the data to improve its products).
+> **AI mode:** keep `AI_MODE=mock` for development and demos so the app never depends on an external API or sends patient data out. With `AI_MODE=gemini`, chat messages are sent to Google. Report summaries are off by default. Enable `REPORTS_EXTERNAL_SUMMARIES=true` only when sending original report files to Gemini is approved for the deployment.
 
 > **Recovery period:** the value above is a placeholder. Set it according to hospital policy.
 

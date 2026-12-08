@@ -35,15 +35,18 @@ public class ReportService {
 	private final AiService ai;
 	private final CurrentUser current;
 	private final Set<String> allowedTypes;
+	private final boolean externalSummaries;
 
 	ReportService(MedicalReportRepository reports, HospitalRepository hospitals, ReportStorage storage, AiService ai, CurrentUser current,
-			@Value("${app.reports.allowed-types}") Set<String> allowedTypes) {
+			@Value("${app.reports.allowed-types}") Set<String> allowedTypes,
+			@Value("${app.reports.external-summaries}") boolean externalSummaries) {
 		this.reports = reports;
 		this.hospitals = hospitals;
 		this.storage = storage;
 		this.ai = ai;
 		this.current = current;
 		this.allowedTypes = allowedTypes;
+		this.externalSummaries = externalSummaries;
 	}
 
 	@Transactional(readOnly = true)
@@ -71,10 +74,11 @@ public class ReportService {
 	/** The summary is a bonus: if the AI service fails, the upload still succeeds without one. */
 	// shortcut: the file goes to the AI as uploaded, name and IDs included, since a PDF or photo cannot be redacted without OCR; add OCR redaction before real patient data
 	private String summarize(String name, String type, byte[] content) {
+		if (!externalSummaries) return null;
 		try {
 			return ai.summarizeReport(name, type, content).orElse(null);
 		} catch (RuntimeException e) {
-			log.warn("AI summary failed for {}", name, e);
+			log.warn("AI report summary failed ({})", e.getClass().getSimpleName());
 			return null;
 		}
 	}
