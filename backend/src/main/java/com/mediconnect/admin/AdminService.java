@@ -89,7 +89,7 @@ public class AdminService {
 
 	@Transactional
 	public void removeDoctor(String id) {
-		Doctor d = doctors.findById(id).orElseThrow(ApiException::notFound);
+		Doctor d = doctors.lockById(id).orElseThrow(ApiException::notFound);
 		// records and referrals keep the doctor's name, but booked visits would point at nobody
 		long booked = appointments.countByDoctorIdAndStatus(d.getId(), Appointment.Status.BOOKED);
 		if (booked > 0)

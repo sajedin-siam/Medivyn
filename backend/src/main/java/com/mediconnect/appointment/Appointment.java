@@ -65,7 +65,7 @@ public class Appointment extends BaseEntity {
 	}
 
 	public void complete() {
-		if (status == Status.CANCELLED) throw ApiException.conflict("This appointment was cancelled");
+		if (status != Status.BOOKED) throw ApiException.conflict("Only booked appointments can be completed");
 		status = Status.COMPLETED;
 	}
 

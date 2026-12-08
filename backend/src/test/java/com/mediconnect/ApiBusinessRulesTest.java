@@ -218,6 +218,13 @@ class ApiBusinessRulesTest {
 	}
 
 	@Test
+	void submittingTheClinicalRecordTwiceCompletesTheVisitOnlyOnce() throws Exception {
+		String record = "{\"diagnosis\":\"Follow-up required\",\"prescriptions\":[]}";
+		mvc.perform(json(post("/appointments/ap5/record"), record).with(DOCTOR)).andExpect(status().isOk());
+		mvc.perform(json(post("/appointments/ap5/record"), record).with(DOCTOR)).andExpect(status().isConflict());
+	}
+
+	@Test
 	void cancelledOnlyVisitDoesNotEstablishACareRelationship() throws Exception {
 		var patient = as("p3", Role.PATIENT);
 		mvc.perform(post("/appointments/ap5/cancel").with(patient)).andExpect(status().isOk());

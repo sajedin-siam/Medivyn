@@ -121,6 +121,7 @@ const routes: [string, string, Handler][] = [
   ['POST', '/appointments/:id/record', (p, b) => {
     const u = requireRole('DOCTOR')
     const a = db.appointments.find((x) => x.id === p.id && x.doctorId === u.id) ?? fail(404, 'Not found')
+    if (a.status !== 'BOOKED') fail(409, 'Only booked appointments can be completed')
     a.status = 'COMPLETED'
     const rec = { id: id('r'), patientId: a.patientId, patientName: a.patientName, doctorId: u.id, doctorName: u.name, date: now(), ...b }
     db.records.push(rec)
