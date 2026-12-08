@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { api } from '../../api/client'
+import { API_MODE, api } from '../../api/client'
 import { BLOOD_GROUPS } from '../../api/types'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
@@ -15,6 +15,7 @@ import { registerSchema, type RegisterForm } from './schemas'
 
 export function RegisterPage() {
   const { t } = useTranslation()
+  const preview = API_MODE === 'mock'
   const [done, setDone] = useState<{ pending: boolean } | null>(null)
   const { register, handleSubmit, watch, formState: { errors } } = useForm<RegisterForm>({
     resolver: zodResolver(registerSchema),
@@ -34,17 +35,20 @@ export function RegisterPage() {
           {done ? (
             <div className="py-6 text-center">
               <CheckCircle2 className="mx-auto size-12 text-brand-600" />
-              <h1 className="mt-3 text-3xl font-medium">{t('Account created')}</h1>
+              <h1 className="mt-3 text-3xl font-medium">{t(preview ? 'Registration preview complete' : 'Account created')}</h1>
               <p className="mt-2 text-neutral-600">
-                {t(done.pending
+                {t(preview
+                  ? (done.pending ? 'Doctor approval is pending in this preview. Use a built-in demo account to sign in.' : 'Use a built-in demo account to sign in.')
+                  : done.pending
                   ? 'Your doctor account is pending. A hospital admin will review it, and you can sign in once it is approved.'
                   : 'You can now sign in.')}
               </p>
-              <Link to="/login" className="mt-6 inline-block font-medium text-brand-700 hover:underline">{t('Go to sign in')}</Link>
+              <Link to="/login" className="mt-6 inline-block font-medium text-brand-700 hover:underline">{t(preview ? 'Go to demo sign-in' : 'Go to sign in')}</Link>
             </div>
           ) : (
             <form onSubmit={handleSubmit((v) => submit.mutate(v))} noValidate className="space-y-4">
-              <h1 className="text-3xl font-medium">{t('Create your account')}</h1>
+              <h1 className="text-3xl font-medium">{t(preview ? 'Preview registration' : 'Create your account')}</h1>
+              {preview && <p className="text-sm text-neutral-600">{t('Use sample details for this preview. Sign-in uses the built-in demo accounts.')}</p>}
               <fieldset>
                 <legend className="mb-2 text-sm font-medium text-neutral-700">{t('I am a')}</legend>
                 <div className="grid grid-cols-3 gap-2">

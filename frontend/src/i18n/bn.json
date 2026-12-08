@@ -501,5 +501,11 @@
   "No location shared: you may get requests from far away": "কোনো অবস্থান শেয়ার করা নেই: দূরের অনুরোধও আসতে পারে",
   "Update my location": "আমার অবস্থান হালনাগাদ করুন",
   "Use my current location": "আমার বর্তমান অবস্থান ব্যবহার করুন",
-  "That location is not valid": "এই অবস্থানটি সঠিক নয়"
+  "That location is not valid": "এই অবস্থানটি সঠিক নয়",
+  "Registration preview complete": "নিবন্ধনের নমুনা সম্পন্ন হয়েছে",
+  "Preview registration": "নিবন্ধনের নমুনা দেখুন",
+  "Use sample details for this preview. Sign-in uses the built-in demo accounts.": "নমুনার জন্য কাল্পনিক তথ্য দিন। সাইন ইন করতে ডেমো অ্যাকাউন্ট ব্যবহার করুন।",
+  "Use a built-in demo account to sign in.": "সাইন ইন করতে একটি ডেমো অ্যাকাউন্ট ব্যবহার করুন।",
+  "Doctor approval is pending in this preview. Use a built-in demo account to sign in.": "এই নমুনায় ডাক্তারের অনুমোদন অপেক্ষমাণ। সাইন ইন করতে একটি ডেমো অ্যাকাউন্ট ব্যবহার করুন।",
+  "Go to demo sign-in": "ডেমো সাইন ইন পৃষ্ঠায় যান"
 }
